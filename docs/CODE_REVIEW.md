@@ -1,4 +1,4 @@
-# pr-sentinel — Self code review (Phase 8)
+# AutoReviewer — Self code review (Phase 8)
 
 A review of the whole server and the client's data handling, done after Phase 7 and before deploying. It lists what was checked, what was found and fixed, and what was found and deliberately left alone.
 

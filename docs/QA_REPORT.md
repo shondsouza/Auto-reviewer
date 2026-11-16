@@ -1,4 +1,4 @@
-# PR Sentinel — Production QA Report
+# AutoReviewer — Production QA Report
 
 Date: 2026-11-16 · Target: https://pr-sentinel-mu.vercel.app (dashboard) · https://pr-sentinel-server.onrender.com (API) · `shondsouza/pr-sentinel-sandbox`
 
@@ -148,7 +148,7 @@ After the QA run, a UI/UX improvement pass was made in `client/` in response to 
 
 | Finding             | What changed                                                                                                                                                                                                                                             | Result                                                                              |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| F7 meta and favicon | Meta description, theme colour, SVG favicon, `robots.txt`, per-page `<title>` ("Page · pr-sentinel")                                                                                                                                                     | Lighthouse SEO 82 to **100**                                                        |
+| F7 meta and favicon | Meta description, theme colour, SVG favicon, `robots.txt`, per-page `<title>` ("Page · AutoReviewer")                                                                                                                                                    | Lighthouse SEO 82 to **100**                                                        |
 | F11 accessibility   | Skip-to-content link, focusable `<main>`, controls and links at least 36 px tall (0 elements under 32 px at 375, 768 and 1440 px, was 2 to 7)                                                                                                            | Accessibility stays **100**                                                         |
 | F12 UX              | Finding `file:line` now links to that exact line of the PR diff (GitHub's `#diff-<sha256(path)>R<line>` anchor; hash checked against GitHub's known README anchor); mobile table shows the date under the title and no longer scrolls sideways at 375 px | Verified in the browser                                                             |
 | New                 | Header "Source" link, "4.0 per review" and "Worth a look first" hints on stat cards, critical count in red                                                                                                                                               | Verified in the browser                                                             |

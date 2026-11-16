@@ -72,7 +72,7 @@ describe('webhook to posted review (GitHub and LLM mocked)', () => {
       commit_id: HEAD_SHA,
       event: 'COMMENT',
       body: [
-        '### 🛡️ pr-sentinel review',
+        '### 🛡️ AutoReviewer',
         'Reviewed 2 files and found 3 issues: 🔴 1 critical · 🟠 1 warning · 🔵 1 info',
         '<details><summary>Skipped 2 files</summary>\n\n- `package-lock.json`: lock file\n- `logo.png`: binary or image\n\n</details>',
         '<sub>Commit `9fceb02` reviewed in Ns with groq. AI-generated: verify before acting.</sub>',

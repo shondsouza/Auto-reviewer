@@ -1,4 +1,4 @@
-# pr-sentinel
+# AutoReviewer
 
 A GitHub App that reviews pull requests with an LLM, and a React dashboard that shows what it found.
 

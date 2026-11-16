@@ -13,7 +13,7 @@ function getApp() {
     // block the review queue forever. Octokit has no timeout option of its own: it only passes
     // an AbortSignal through to fetch, so we wrap fetch.
     Octokit: Octokit.defaults({
-      userAgent: 'pr-sentinel',
+      userAgent: 'AutoReviewer',
       request: {
         fetch: (url, options) =>
           fetch(url, {

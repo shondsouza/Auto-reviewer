@@ -1,4 +1,4 @@
-# PR Sentinel — Launch plan (safe for 10–30 beta users)
+# AutoReviewer — Launch plan (safe for 10–30 beta users)
 
 Status: **Phase A, awaiting approval.** Nothing in this plan is built yet.
 
@@ -37,7 +37,7 @@ These four change what gets built. Everything else in the plan follows the brief
 
 **D3. Session design.** I recommend an opaque random session ID in the cookie, with the session stored in MongoDB, over a signed JWT. Reasons are in section 3.2; the short version is that logout and "user revoked the App" must actually end a session, and a JWT cannot be revoked without a server-side list anyway.
 
-**D4. What a signed-in user with no installations sees.** Recommended: the demo data plus an "Install pr-sentinel on a repository" call to action.
+**D4. What a signed-in user with no installations sees.** Recommended: the demo data plus an "Install AutoReviewer on a repository" call to action.
 
 ## 2. What changes, in one picture
 

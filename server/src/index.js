@@ -28,7 +28,7 @@ try {
 logger.info('connected to MongoDB');
 
 const server = createApp().listen(env.PORT, () => {
-  logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'pr-sentinel server listening');
+  logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'AutoReviewer server listening');
   // Only in production: locally, smee delivers reliably and redelivering would surprise you.
   if (env.NODE_ENV === 'production') void recoverMissedDeliveries();
 });

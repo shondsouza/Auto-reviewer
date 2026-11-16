@@ -1,4 +1,4 @@
-# pr-sentinel — Project Plan
+# AutoReviewer — Project Plan
 
 > Status: **Phases 1–8 built** (MVP, persistence, dashboard, hardening). Phase 9 (deploy config, README, LEARNING.md, demo files) is done in the repo; the Render, Vercel, Atlas and GitHub App steps are the developer's (README, "One-time setup"). The self-review is in [CODE_REVIEW.md](CODE_REVIEW.md).
 > This file is the source of truth for the design. If the plan changes during the build, this file is updated first.
@@ -22,7 +22,7 @@
 
 ## 1. Product summary
 
-**pr-sentinel** is a GitHub App that reviews pull requests with an LLM. When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, acknowledges with `202`, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, oversized diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The LLM returns structured JSON that is validated with Zod and checked against the real diff, so only comments on lines that actually changed survive. The top 5 findings — real bugs, security issues, missing error handling, logic errors, never style — are posted as one PR review with inline comments and a summary. Every review is stored in MongoDB and shown in a React dashboard (history, severity breakdown, per-review detail).
+**AutoReviewer** is a GitHub App that reviews pull requests with an LLM. When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, acknowledges with `202`, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, oversized diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The LLM returns structured JSON that is validated with Zod and checked against the real diff, so only comments on lines that actually changed survive. The top 5 findings — real bugs, security issues, missing error handling, logic errors, never style — are posted as one PR review with inline comments and a summary. Every review is stored in MongoDB and shown in a React dashboard (history, severity breakdown, per-review detail).
 
 The engineering goal is that it behaves like production software on a zero-cost stack: fast webhook acknowledgement, idempotent processing, graceful degradation when an LLM is down, and strict module boundaries.
 
@@ -821,8 +821,8 @@ Tests never call the real network: nock blocks all outbound HTTP except localhos
 ### DLC (only after Phase 9, and only when asked)
 
 1. GitHub OAuth login so users only see their own installations' reviews.
-2. `/pr-sentinel review` comment command to re-run a review on demand.
-3. Per-repo config file (`.pr-sentinel.yml`) for ignore paths and max comments.
+2. `/autoreviewer review` comment command to re-run a review on demand.
+3. Per-repo config file (`.autoreviewer.yml`) for ignore paths and max comments.
 4. "Was this helpful? 👍/👎" feedback tracked in the dashboard.
 5. Review only files changed since the last reviewed commit.
 

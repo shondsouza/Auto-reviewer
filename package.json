@@ -1,5 +1,5 @@
 {
-  "name": "pr-sentinel",
+  "name": "autoreviewer",
   "private": true,
   "description": "AI pull request review bot (GitHub App + free LLM + MERN dashboard)",
   "engines": {

@@ -1,4 +1,4 @@
-# PR Sentinel — Final Session Summary (2026-11-16)
+# AutoReviewer — Final Session Summary (2026-11-16)
 
 Status: **backend, database, webhook and dashboard are all live and verified in production.** The only untested path is a brand-new PR through the production webhook.
 

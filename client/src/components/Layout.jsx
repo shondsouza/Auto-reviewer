@@ -19,7 +19,7 @@ export default function Layout() {
               to="/"
               className="inline-flex min-h-9 items-center rounded-md text-lg font-semibold focus-visible:outline-2 focus-visible:outline-series"
             >
-              🛡️ pr-sentinel
+              🛡️ AutoReviewer
             </Link>
             <span className="hidden text-sm text-ink-3 sm:inline">AI pull request reviews</span>
           </div>

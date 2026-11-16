@@ -1,5 +1,5 @@
 {
-  "name": "pr-sentinel-server",
+  "name": "autoreviewer-server",
   "version": "1.0.0",
   "directories": {
     "test": "tests"

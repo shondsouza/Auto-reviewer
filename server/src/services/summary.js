@@ -49,7 +49,7 @@ function skippedSection(skipped) {
  */
 export function buildSummary(input) {
   const { failed, providers, headSha, durationMs } = input;
-  const parts = ['### 🛡️ pr-sentinel review', findingsLine(input)];
+  const parts = ['### 🛡️ AutoReviewer', findingsLine(input)];
   if (failed > 0) {
     parts.push(
       `⚠️ ${plural(failed, 'file')} could not be reviewed (the AI providers failed or the review ran out of time), so ${failed === 1 ? 'it was' : 'they were'} not checked.`,
@@ -68,4 +68,4 @@ export function buildSummary(input) {
  * GitHub error, database down), so it does not name one.
  */
 export const FAILURE_NOTICE =
-  '### 🛡️ pr-sentinel review\n\n⚠️ The automated review could not be completed because of a temporary problem with the bot. It will run again on the next push.';
+  '### 🛡️ AutoReviewer\n\n⚠️ The automated review could not be completed because of a temporary problem with the bot. It will run again on the next push.';

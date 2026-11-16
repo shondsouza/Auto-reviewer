@@ -1,6 +1,6 @@
 # What this project teaches
 
-Each section names an idea used in pr-sentinel, why it exists, and where to look in the code. They are ordered the way a webhook travels through the system.
+Each section names an idea used in AutoReviewer, why it exists, and where to look in the code. They are ordered the way a webhook travels through the system.
 
 ## 1. Webhook signatures (HMAC)
 

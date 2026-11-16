@@ -26,7 +26,7 @@ describe('App routing', () => {
         <App />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: /pr-sentinel/ })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: /AutoReviewer/ })).toHaveAttribute('href', '/');
   });
 
   it('offers a skip link to the main content and a link to the source', () => {
@@ -51,6 +51,6 @@ describe('App routing', () => {
         <App />
       </MemoryRouter>,
     );
-    expect(document.title).toBe('Page not found · pr-sentinel');
+    expect(document.title).toBe('Page not found · AutoReviewer');
   });
 });

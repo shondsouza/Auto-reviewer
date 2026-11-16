@@ -11,7 +11,7 @@ Small files with deliberate bugs, for opening a demo pull request against a **th
 
 ## Try it
 
-1. Create a new public repository and install the pr-sentinel GitHub App on it.
+1. Create a new public repository and install the AutoReviewer GitHub App on it.
 2. Add a README on `main`, then create a branch and add two or three of these files.
 3. Open a pull request. The bot posts one review within a minute or two: a summary plus at most five inline comments.
 4. Push another commit to the branch. The bot reviews the new commit; pushing the same commit again does nothing, because a commit is reviewed once.
