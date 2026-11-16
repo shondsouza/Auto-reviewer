@@ -70,9 +70,17 @@ describe('safe error responses', () => {
   it('rejects a webhook body over the size limit without processing it', async () => {
     const onReviewJob = vi.fn();
     const res = await postWebhook(app({ onReviewJob }), 'x'.repeat(1024 * 1024 + 10));
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(413);
+    expect(res.body).toEqual({
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' },
+    });
     expect(res.text).not.toMatch(/at .*\.js/);
     expect(onReviewJob).not.toHaveBeenCalled();
+  });
+
+  it('answers 413 (not 500) before the signature is even checked, and does not log it as an error', async () => {
+    const res = await postWebhook(app(), 'x'.repeat(1024 * 1024 + 10), { signature: null });
+    expect(res.status).toBe(413);
   });
 });
 

@@ -44,8 +44,13 @@ export function notFound(_req, res) {
 /**
  * Final error middleware: log the error, return a safe body (never a stack trace or message
  * from inside the app). Express recognises error middleware by its four arguments.
+ * A body over the size limit is the client's mistake, not ours: answer 413 and log it quietly.
  */
 export function errorHandler(err, _req, res, _next) {
+  if (err?.type === 'entity.too.large' || err?.status === 413) {
+    logger.warn({ limit: err.limit, length: err.length }, 'request body too large');
+    return res.status(413).json(errorBody('PAYLOAD_TOO_LARGE', 'Request body is too large'));
+  }
   logger.error({ err }, 'unhandled request error');
   res.status(500).json(errorBody('INTERNAL_ERROR', 'Something went wrong'));
 }
