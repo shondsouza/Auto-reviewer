@@ -112,7 +112,9 @@ Optional: point a free uptime pinger at `/health` every 10 minutes to keep the s
 
 ## Known limitations
 
-- **The dashboard API has no login.** Anyone with the URL can read every stored review. Install the App only on public demo repositories. (Planned: GitHub OAuth.)
+- **The dashboard is public by design.** It has no login: anyone with the URL can read every stored review. That is acceptable here because the App is installed only on the public demo repository (`pr-sentinel-sandbox`) and the reviews are of deliberately buggy demo code. Do not install it on private repositories. Authentication (GitHub OAuth) is planned for DLC 1.
+- **A webhook that arrives while the free Render instance is asleep can time out.** A cold start takes about 30 seconds (measured), longer than GitHub's 10-second webhook timeout. The start-up redelivery (above) recovers such deliveries, so the review arrives late rather than never. In the App's delivery history (13 deliveries, 2026-11-16) none timed out and none needed a redelivery, but that history never included a webhook sent into a sleeping server, so the recovery path is by design, not observed. A free uptime pinger on `/health` avoids the cold start altogether.
+- **A PR with nothing reviewable gets no comment on GitHub.** If every changed file is skipped (lock files, images, build output), the bot stays silent on the PR; the dashboard still records the review with the reason each file was skipped.
 - **The review queue is in memory.** A restart loses queued jobs; a review that was running is picked up again after 10 minutes if the same commit is redelivered. The fix is a durable queue (BullMQ + Redis), which is not free.
 - **Free-tier LLM limits** allow roughly three files a minute on Groq, so a large PR takes a few minutes, and at most 10 files per PR are reviewed. A PR that runs past its 4-minute time budget is posted as a partial review.
 - **Comments are AI-generated** and can be wrong. Each review says so.
