@@ -125,3 +125,89 @@ export async function findReviewById(id) {
   if (!mongoose.isValidObjectId(id)) return null;
   return toPlain(await Review.findById(id).lean());
 }
+
+// Only what the list view needs: the heavy per-comment text stays in the database.
+const LIST_PROJECTION = {
+  repoFullName: 1,
+  prNumber: 1,
+  prTitle: 1,
+  prUrl: 1,
+  author: 1,
+  headSha: 1,
+  status: 1,
+  providers: 1,
+  durationMs: 1,
+  createdAt: 1,
+  'comments.severity': 1,
+  'filesReviewed.path': 1,
+  'filesSkipped.path': 1,
+};
+
+/**
+ * One page of reviews, newest first, for the dashboard list.
+ * @param {{ page: number, limit: number, repo?: string, severity?: 'critical'|'warning'|'info' }} query
+ *   `severity` keeps reviews that have at least one comment of that severity
+ * @returns {Promise<{ items: object[], total: number }>} plain objects, never Mongoose documents
+ */
+export async function findReviews({ page, limit, repo, severity }) {
+  const filter = {};
+  if (repo) filter.repoFullName = repo;
+  if (severity) filter['comments.severity'] = severity;
+
+  const [docs, total] = await Promise.all([
+    // _id as a tie-breaker keeps pagination stable when two reviews share a timestamp.
+    Review.find(filter, LIST_PROJECTION)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Review.countDocuments(filter),
+  ]);
+  return { items: docs.map(toPlain), total };
+}
+
+const countsOf = (rows) => Object.fromEntries(rows.map((r) => [r._id, r.n]));
+
+/**
+ * Aggregate numbers for the dashboard. Reviews still in progress are ignored.
+ * @param {{ since: Date }} params start of the per-day window
+ * @returns {Promise<{ reviews: number, bySeverity: Record<string, number>, byCategory: Record<string, number>,
+ *   perDay: { date: string, count: number }[], repos: string[] }>} days are UTC "YYYY-MM-DD"; days with no
+ *   reviews are absent (the service fills them in)
+ */
+export async function getReviewStats({ since }) {
+  const [result] = await Review.aggregate([
+    { $match: { status: { $ne: 'in_progress' } } },
+    {
+      $facet: {
+        reviews: [{ $count: 'n' }],
+        bySeverity: [
+          { $unwind: '$comments' },
+          { $group: { _id: '$comments.severity', n: { $sum: 1 } } },
+        ],
+        byCategory: [
+          { $unwind: '$comments' },
+          { $group: { _id: '$comments.category', n: { $sum: 1 } } },
+        ],
+        perDay: [
+          { $match: { createdAt: { $gte: since } } },
+          {
+            $group: {
+              _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'UTC' } },
+              n: { $sum: 1 },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ],
+        repos: [{ $group: { _id: '$repoFullName' } }, { $sort: { _id: 1 } }],
+      },
+    },
+  ]);
+  return {
+    reviews: result.reviews[0]?.n ?? 0,
+    bySeverity: countsOf(result.bySeverity),
+    byCategory: countsOf(result.byCategory),
+    perDay: result.perDay.map((d) => ({ date: d._id, count: d.n })),
+    repos: result.repos.map((r) => r._id),
+  };
+}

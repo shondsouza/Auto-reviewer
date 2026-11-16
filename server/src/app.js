@@ -1,6 +1,7 @@
 import express from 'express';
+import { createApiRouter } from './routes/api.js';
 import { createHealthRouter } from './routes/health.js';
-import { logger } from './config/logger.js';
+import { errorHandler, notFound } from './routes/middleware.js';
 import { createWebhookRouter } from './webhook/router.js';
 import { enqueueReview } from './services/enqueueReview.js';
 import { isDbConnected as storeIsDbConnected } from './store/index.js';
@@ -21,16 +22,10 @@ export function createApp({
 
   app.use(createHealthRouter({ isDbConnected }));
   app.use(createWebhookRouter({ onReviewJob }));
+  app.use('/api', createApiRouter());
 
-  app.use((_req, res) => {
-    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
-  });
-
-  // Express recognises error middleware by its 4-argument signature.
-  app.use((err, _req, res, _next) => {
-    logger.error({ err }, 'unhandled request error');
-    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } });
-  });
+  app.use(notFound);
+  app.use(errorHandler);
 
   return app;
 }
