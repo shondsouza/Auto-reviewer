@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import App from './App.jsx';
@@ -52,5 +52,40 @@ describe('App routing', () => {
       </MemoryRouter>,
     );
     expect(document.title).toBe('Page not found · AutoReviewer');
+  });
+
+  it('shows a sign-in button and the demo notice to a visitor', async () => {
+    mockApi({
+      '/api/me': {
+        data: {
+          authEnabled: true,
+          user: null,
+          repoCount: 0,
+          accessTruncated: false,
+          accessDegraded: false,
+          demoRepos: [],
+        },
+      },
+    });
+    render(
+      <MemoryRouter initialEntries={['/nowhere']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Demo data.')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Sign in with GitHub' }).length).toBeGreaterThan(0);
+  });
+
+  it('keeps working, with no sign-in controls, when the account lookup fails', async () => {
+    mockApi({ '/api/me': { status: 500, body: { error: { code: 'INTERNAL_ERROR' } } } });
+    render(
+      <MemoryRouter initialEntries={['/nowhere']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Page not found')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument(),
+    );
   });
 });

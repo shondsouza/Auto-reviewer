@@ -12,6 +12,14 @@ const renderTable = (reviews) =>
   );
 
 describe('ReviewsTable', () => {
+  it('labels demo rows, and only those', () => {
+    renderTable([
+      sampleReviewItem({ demo: true }),
+      sampleReviewItem({ id: 'b'.repeat(24), demo: false }),
+    ]);
+    expect(screen.getAllByText('Demo')).toHaveLength(1);
+  });
+
   it('shows one row per review with title, repo, short commit, status and issue counts', () => {
     renderTable([sampleReviewItem()]);
     const row = screen.getAllByRole('row')[1];

@@ -1,4 +1,7 @@
-const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+// The API is reached on the dashboard's own origin: the hosting layer forwards /api/* and /auth/*
+// to the server, so the browser never makes a cross-site request and the session cookie is
+// first-party. (Locally, the Vite dev server does the same forwarding.)
+const baseUrl = () => window.location.origin;
 
 // Render's free tier needs up to a minute to wake after idling, so be patient before giving up.
 const TIMEOUT_MS = 60_000;
@@ -27,7 +30,7 @@ export class ApiError extends Error {
  * @throws {ApiError}
  */
 export async function apiGet(path, params = {}, signal) {
-  const url = new URL(path, `${BASE_URL}/`);
+  const url = new URL(path, baseUrl());
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== '')
       url.searchParams.set(key, String(value));

@@ -43,6 +43,11 @@ export default function ReviewsTable({ reviews }) {
                   >
                     {r.prTitle ?? `Pull request #${r.prNumber}`}
                   </Link>
+                  {r.demo && (
+                    <span className="ml-2 rounded-full bg-page px-2 py-0.5 text-xs text-ink-2">
+                      Demo
+                    </span>
+                  )}
                   <p className="text-xs text-ink-3">
                     {r.repoFullName}#{r.prNumber} · {shortSha(r.headSha)}
                   </p>

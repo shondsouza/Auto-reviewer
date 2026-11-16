@@ -51,6 +51,9 @@ function Detail({ review: r }) {
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold">{title}</h1>
           <StatusBadge status={r.status} />
+          {r.demo && (
+            <span className="rounded-full bg-page px-2 py-0.5 text-xs text-ink-2">Demo</span>
+          )}
         </div>
         <p className="text-sm text-ink-2">
           {r.repoFullName}#{r.prNumber}

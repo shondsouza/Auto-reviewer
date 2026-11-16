@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 
 const config = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8'));
@@ -30,8 +31,27 @@ describe('vercel.json security headers', () => {
     expect(headers['Content-Security-Policy']).not.toMatch(/unsafe-eval|\*/);
   });
 
-  it('lets the dashboard call exactly the API origin and nothing else', () => {
-    expect(directive('connect-src')).toEqual(["'self'", 'https://pr-sentinel-server.onrender.com']);
+  it('lets the page talk only to its own origin: the API is reached through the rewrites', () => {
+    expect(directive('connect-src')).toEqual(["'self'"]);
+    expect(directive('form-action')).toEqual(["'self'"]);
+  });
+
+  it('allows images only from itself, data URIs and GitHub avatars', () => {
+    expect(directive('img-src')).toEqual([
+      "'self'",
+      'data:',
+      'https://avatars.githubusercontent.com',
+    ]);
+  });
+
+  it('forwards /api and /auth to the server before the single-page-app fallback', () => {
+    const sources = config.rewrites.map((r) => r.source);
+    expect(sources).toEqual(['/api/:path*', '/auth/:path*', '/(.*)']);
+    for (const r of config.rewrites.slice(0, 2)) {
+      expect(r.destination).toMatch(
+        /^https:\/\/pr-sentinel-server\.onrender\.com\/(api|auth)\/:path\*$/,
+      );
+    }
   });
 
   it('keeps the single-page-app rewrite so deep links do not 404', () => {

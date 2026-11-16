@@ -1,9 +1,15 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { useMe } from '../hooks/useMe.js';
+import AccountMenu from './AccountMenu.jsx';
+import AccountNotices from './AccountNotices.jsx';
 
 const SOURCE_URL = 'https://github.com/shondsouza/pr-sentinel';
 
 /** Page frame: skip link, header with the app name, centred content, footer. */
 export default function Layout() {
+  const { me } = useMe();
+  const { pathname, search } = useLocation();
+  const returnTo = `${pathname}${search}`;
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -23,16 +29,20 @@ export default function Layout() {
             </Link>
             <span className="hidden text-sm text-ink-3 sm:inline">AI pull request reviews</span>
           </div>
-          <a
-            href={SOURCE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-sm text-ink-2 hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
-          >
-            Source <span className="sr-only">on GitHub (opens in a new tab)</span>
-          </a>
+          <div className="flex items-center gap-2">
+            <a
+              href={SOURCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-sm text-ink-2 hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
+            >
+              Source <span className="sr-only">on GitHub (opens in a new tab)</span>
+            </a>
+            <AccountMenu me={me} returnTo={returnTo} />
+          </div>
         </div>
       </header>
+      <AccountNotices me={me} returnTo={returnTo} />
       <main
         id="main"
         tabIndex={-1}

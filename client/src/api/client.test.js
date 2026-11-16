@@ -3,10 +3,10 @@ import { mockApi, paramsOf } from '../test/mockApi.js';
 import { ApiError, apiGet } from './client.js';
 
 describe('apiGet', () => {
-  it('requests the path on the configured base URL and returns the JSON body', async () => {
+  it('requests the path on the page origin (same-origin: no CORS, the session cookie is first-party)', async () => {
     const fetchMock = mockApi({ '/api/stats': { data: { ok: true } } });
     expect(await apiGet('/api/stats')).toEqual({ data: { ok: true } });
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/^http:\/\/localhost:3000\/api\/stats$/);
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`${window.location.origin}/api/stats`);
   });
 
   it('sends params and leaves out blank or undefined ones', async () => {
@@ -15,7 +15,7 @@ describe('apiGet', () => {
     expect(paramsOf(fetchMock, '/api/reviews')).toEqual({ page: '2', limit: '20' });
   });
 
-  it('does not send cookies or credentials (the API is public and read-only)', async () => {
+  it('leaves credentials at the browser default: the session cookie goes to the same origin only', async () => {
     const fetchMock = mockApi({ '/api/stats': { data: {} } });
     await apiGet('/api/stats');
     expect(fetchMock.mock.calls[0][1]?.credentials).toBeUndefined();
