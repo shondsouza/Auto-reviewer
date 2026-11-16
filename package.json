@@ -1,0 +1,17 @@
+{
+  "name": "pr-sentinel",
+  "private": true,
+  "description": "AI pull request review bot (GitHub App + free LLM + MERN dashboard)",
+  "engines": {
+    "node": ">=22.20"
+  },
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "smee": "npm --prefix server run smee",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "format": "npm --prefix server run format && npm --prefix client run format"
+  }
+}
