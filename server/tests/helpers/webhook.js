@@ -29,8 +29,8 @@ export function postWebhook(
   const req = request(app)
     .post('/webhooks/github')
     .set('content-type', 'application/json')
-    .set('x-github-event', event)
-    .set('x-github-delivery', delivery);
+    .set('x-github-event', event);
+  if (delivery !== null) req.set('x-github-delivery', delivery);
   const sig = signature === undefined ? sign(body) : signature;
   if (sig !== null) req.set('x-hub-signature-256', sig);
   return req.send(body);

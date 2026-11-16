@@ -34,6 +34,8 @@ const schema = z.object({
   LLM_MAX_ATTEMPTS: positiveInt(3),
   LLM_MIN_INTERVAL_MS: positiveInt(2000),
   GITHUB_TIMEOUT_MS: positiveInt(10000),
+  // Must stay well under the store's 10-minute stale-claim window (one file can take ~5 min worst case).
+  REVIEW_TIME_BUDGET_MS: z.coerce.number().int().positive().max(240000).default(240000),
 
   WEBHOOK_PROXY_URL: z.url().optional(),
 });

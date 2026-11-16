@@ -1,6 +1,6 @@
 # pr-sentinel — Project Plan
 
-> Status: **Phase 0 (plan) — awaiting "go"**. No application code exists yet.
+> Status: **Phases 1–8 built** (MVP, persistence, dashboard, hardening). Next: Phase 9 (deploy and docs). The self-review is in [CODE_REVIEW.md](CODE_REVIEW.md).
 > This file is the source of truth for the design. If the plan changes during the build, this file is updated first.
 
 ## Contents
@@ -71,14 +71,16 @@ flowchart LR
 
 ### 2.2 Layering rules
 
-| Layer              | Folder                | May import                                            | Must never import           |
-| ------------------ | --------------------- | ----------------------------------------------------- | --------------------------- |
-| HTTP (controllers) | `webhook/`, `routes/` | `services/`, `config/`                                | Octokit, Mongoose, LLM SDKs |
-| Business logic     | `services/`           | `github/`, `reviewer/`, `store/`, `queue/`, `config/` | Octokit, Mongoose, LLM SDKs |
-| GitHub access      | `github/`             | `@octokit/*`, `config/`                               | Mongoose, LLM SDKs          |
-| LLM access         | `reviewer/`           | `openai`, `@google/genai`, `queue/`, `config/`        | Octokit, Mongoose           |
-| Data               | `store/`              | `mongoose`, `config/`                                 | Octokit, LLM SDKs           |
-| Infrastructure     | `queue/`, `config/`   | nothing app-specific                                  | everything above            |
+| Layer              | Folder                      | May import                                            | Must never import           |
+| ------------------ | --------------------------- | ----------------------------------------------------- | --------------------------- |
+| HTTP (controllers) | `webhook/`, `routes/`       | `services/`, `config/`                                | Octokit, Mongoose, LLM SDKs |
+| Business logic     | `services/`                 | `github/`, `reviewer/`, `store/`, `queue/`, `config/` | Octokit, Mongoose, LLM SDKs |
+| GitHub access      | `github/`                   | `@octokit/*`, `config/`                               | Mongoose, LLM SDKs          |
+| LLM access         | `reviewer/`                 | `openai`, `@google/genai`, `queue/`, `config/`        | Octokit, Mongoose           |
+| Data               | `store/`                    | `mongoose`, `config/`                                 | Octokit, LLM SDKs           |
+| Infrastructure     | `queue/`, `config/`, `lib/` | nothing app-specific                                  | everything above            |
+
+Every layer may also import `lib/` (pure helpers with no dependencies). One deliberate exception to the table: `webhook/verifySignature.js` imports `@octokit/webhooks` for the signature check only (section 11, decision 7); it makes no GitHub API calls.
 
 These boundaries are checked in the Phase 8 self-review with a simple grep (for example, `mongoose` must only appear under `store/`).
 
@@ -88,15 +90,16 @@ These boundaries are checked in the Phase 8 self-review with a simple grep (for 
 pr-sentinel/
   server/
     src/
-      config/        env.js, logger.js
+      config/        env.js, logger.js, constants.js (severity and category lists)
+      lib/           markdown.js (escape untrusted text for PR comments)
       webhook/       router.js, verifySignature.js, parseEvent.js, deliveryCache.js
       github/        index.js, client.js, files.js, review.js, patch.js
       reviewer/      index.js, reviewDiff.js, prompt.js, filter.js, rank.js
         providers/   groq.js, gemini.js
       queue/         index.js
-      services/      reviewPullRequest.js, summary.js, dashboard.js
+      services/      enqueueReview.js, reviewPullRequest.js, reviewFiles.js, summary.js, dashboard.js
       store/         index.js, connection.js, reviewModel.js, reviewRepository.js
-      routes/        index.js, reviews.js, stats.js, health.js, middleware.js
+      routes/        api.js, health.js, middleware.js
       app.js         builds the Express app (exported, no listen)
       index.js       connects DB, starts server, graceful shutdown
     tests/
@@ -212,7 +215,7 @@ The brief suggests `Installation`, `Review`, `Comment` "or your justified altern
 **Status meanings:**
 
 - `completed` — every reviewable file was reviewed and the review was posted.
-- `partial` — the review was posted, but at least one file could not be reviewed (both LLMs failed for it).
+- `partial` — the review was posted, but at least one file could not be reviewed (both LLMs failed for it, the output was unusable, or the PR's time budget ran out).
 - `failed` — nothing was posted (could not fetch files, could not post, or every file failed).
 - `in_progress` — claimed, pipeline running. This is an addition to the three statuses in the brief; it is what makes the claim in step 7 possible. The dashboard shows it as a badge; stats ignore it.
 
@@ -720,30 +723,31 @@ All variables are validated by Zod at startup. A missing or invalid variable sto
 
 ### Server
 
-| Variable                | Required | Example / default                | Purpose                                              |
-| ----------------------- | -------- | -------------------------------- | ---------------------------------------------------- |
-| `NODE_ENV`              | no       | `development`                    | `development` \| `test` \| `production`              |
-| `PORT`                  | no       | `3000`                           |                                                      |
-| `LOG_LEVEL`             | no       | `info`                           | pino level                                           |
-| `CLIENT_ORIGIN`         | yes      | `http://localhost:5173`          | Only origin allowed by CORS                          |
-| `MONGODB_URI`           | yes      | `mongodb+srv://…`                | Atlas connection string                              |
-| `GITHUB_APP_ID`         | yes      | `123456`                         |                                                      |
-| `GITHUB_PRIVATE_KEY`    | yes      | PEM text                         | Real newlines or `\n` escapes are both accepted      |
-| `GITHUB_WEBHOOK_SECRET` | yes      | random string                    |                                                      |
-| `GROQ_API_KEY`          | yes      | `gsk_…`                          |                                                      |
-| `GROQ_BASE_URL`         | no       | `https://api.groq.com/openai/v1` |                                                      |
-| `GROQ_MODEL`            | yes      | `openai/gpt-oss-120b`            |                                                      |
-| `GEMINI_API_KEY`        | yes      |                                  |                                                      |
-| `GEMINI_MODEL`          | yes      | a Flash model with free quota    | Chosen in Phase 1 from the AI Studio rate-limit page |
-| `MAX_DIFF_CHARS`        | no       | `6000`                           | Files with a larger patch are skipped                |
-| `MAX_FILES_PER_PR`      | no       | `10`                             | Extra files are skipped with reason `file_limit`     |
-| `MAX_COMMENTS_PER_FILE` | no       | `3`                              | Told to the LLM and enforced after validation        |
-| `MAX_COMMENTS_PER_PR`   | no       | `5`                              | Top-N after ranking                                  |
-| `LLM_TIMEOUT_MS`        | no       | `30000`                          | Per LLM request                                      |
-| `LLM_MAX_ATTEMPTS`      | no       | `3`                              | Attempts on the primary provider before falling back |
-| `LLM_MIN_INTERVAL_MS`   | no       | `2000`                           | Spacing between LLM requests (30 requests/minute)    |
-| `GITHUB_TIMEOUT_MS`     | no       | `10000`                          | Per GitHub API request                               |
-| `WEBHOOK_PROXY_URL`     | dev only | `https://smee.io/…`              | Used by `npm run smee`                               |
+| Variable                | Required | Example / default                | Purpose                                                                                      |
+| ----------------------- | -------- | -------------------------------- | -------------------------------------------------------------------------------------------- |
+| `NODE_ENV`              | no       | `development`                    | `development` \| `test` \| `production`                                                      |
+| `PORT`                  | no       | `3000`                           |                                                                                              |
+| `LOG_LEVEL`             | no       | `info`                           | pino level                                                                                   |
+| `CLIENT_ORIGIN`         | yes      | `http://localhost:5173`          | Only origin allowed by CORS                                                                  |
+| `MONGODB_URI`           | yes      | `mongodb+srv://…`                | Atlas connection string                                                                      |
+| `GITHUB_APP_ID`         | yes      | `123456`                         |                                                                                              |
+| `GITHUB_PRIVATE_KEY`    | yes      | PEM text                         | Real newlines or `\n` escapes are both accepted                                              |
+| `GITHUB_WEBHOOK_SECRET` | yes      | random string                    |                                                                                              |
+| `GROQ_API_KEY`          | yes      | `gsk_…`                          |                                                                                              |
+| `GROQ_BASE_URL`         | no       | `https://api.groq.com/openai/v1` |                                                                                              |
+| `GROQ_MODEL`            | yes      | `openai/gpt-oss-120b`            |                                                                                              |
+| `GEMINI_API_KEY`        | yes      |                                  |                                                                                              |
+| `GEMINI_MODEL`          | yes      | a Flash model with free quota    | Chosen in Phase 1 from the AI Studio rate-limit page                                         |
+| `MAX_DIFF_CHARS`        | no       | `6000`                           | Files with a larger patch are skipped                                                        |
+| `MAX_FILES_PER_PR`      | no       | `10`                             | Extra files are skipped with reason `file_limit`                                             |
+| `MAX_COMMENTS_PER_FILE` | no       | `3`                              | Told to the LLM and enforced after validation                                                |
+| `MAX_COMMENTS_PER_PR`   | no       | `5`                              | Top-N after ranking                                                                          |
+| `LLM_TIMEOUT_MS`        | no       | `30000`                          | Per LLM request                                                                              |
+| `LLM_MAX_ATTEMPTS`      | no       | `3`                              | Attempts on the primary provider before falling back                                         |
+| `LLM_MIN_INTERVAL_MS`   | no       | `2000`                           | Spacing between LLM requests (30 requests/minute)                                            |
+| `GITHUB_TIMEOUT_MS`     | no       | `10000`                          | Per GitHub API request                                                                       |
+| `REVIEW_TIME_BUDGET_MS` | no       | `240000`                         | Time one PR may spend on LLM calls before its remaining files are marked failed (max 240000) |
+| `WEBHOOK_PROXY_URL`     | dev only | `https://smee.io/…`              | Used by `npm run smee`                                                                       |
 
 ### Client
 

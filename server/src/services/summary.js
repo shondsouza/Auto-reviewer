@@ -1,3 +1,6 @@
+import { SEVERITIES } from '../config/constants.js';
+import { inlineCode } from '../lib/markdown.js';
+
 const SKIP_LABELS = {
   deleted: 'deleted file',
   lock_file: 'lock file',
@@ -16,8 +19,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function findingsLine({ reviewed, comments, totalFindings }) {
   if (comments.length === 0)
     return `✅ No significant issues found in the ${plural(reviewed, 'file')} reviewed.`;
-  const counts = ['critical', 'warning', 'info']
-    .map((s) => [s, comments.filter((c) => c.severity === s).length])
+  const counts = SEVERITIES.map((s) => [s, comments.filter((c) => c.severity === s).length])
     .filter(([, n]) => n > 0)
     .map(([s, n]) => `${SEVERITY_ICON[s]} ${n} ${s}`)
     .join(' · ');
@@ -32,7 +34,7 @@ function skippedSection(skipped) {
   if (skipped.length === 0) return null;
   const items = skipped
     .slice(0, MAX_LISTED_SKIPS)
-    .map((s) => `- \`${s.path}\`: ${SKIP_LABELS[s.reason] ?? s.reason}`);
+    .map((s) => `- ${inlineCode(s.path)}: ${SKIP_LABELS[s.reason] ?? s.reason}`);
   if (skipped.length > MAX_LISTED_SKIPS)
     items.push(`- …and ${skipped.length - MAX_LISTED_SKIPS} more`);
   return `<details><summary>Skipped ${plural(skipped.length, 'file')}</summary>\n\n${items.join('\n')}\n\n</details>`;
@@ -50,7 +52,7 @@ export function buildSummary(input) {
   const parts = ['### 🛡️ pr-sentinel review', findingsLine(input)];
   if (failed > 0) {
     parts.push(
-      `⚠️ ${plural(failed, 'file')} could not be reviewed because the AI providers failed, so ${failed === 1 ? 'it was' : 'they were'} not checked.`,
+      `⚠️ ${plural(failed, 'file')} could not be reviewed (the AI providers failed or the review ran out of time), so ${failed === 1 ? 'it was' : 'they were'} not checked.`,
     );
   }
   parts.push(skippedSection(input.skipped));
@@ -61,6 +63,9 @@ export function buildSummary(input) {
   return parts.filter(Boolean).join('\n\n');
 }
 
-/** Body for the rare case where nothing could be reviewed. */
+/**
+ * Body for the rare case where nothing could be reviewed. Posted for any cause (LLM outage,
+ * GitHub error, database down), so it does not name one.
+ */
 export const FAILURE_NOTICE =
-  '### 🛡️ pr-sentinel review\n\n⚠️ The automated review could not be completed (the AI providers were unavailable). It will run again on the next push.';
+  '### 🛡️ pr-sentinel review\n\n⚠️ The automated review could not be completed because of a temporary problem with the bot. It will run again on the next push.';

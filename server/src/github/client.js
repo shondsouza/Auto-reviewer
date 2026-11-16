@@ -16,10 +16,18 @@ export function getInstallationOctokit(installationId) {
   app ??= new App({
     appId: env.GITHUB_APP_ID,
     privateKey: env.GITHUB_PRIVATE_KEY,
-    // Every GitHub call gets a timeout so a hung connection cannot block the review queue forever.
+    // Every GitHub call (including the token exchange) gets a timeout, so a hung connection cannot
+    // block the review queue forever. Octokit has no timeout option of its own: it only passes
+    // an AbortSignal through to fetch, so we wrap fetch.
     Octokit: Octokit.defaults({
       userAgent: 'pr-sentinel',
-      request: { timeout: env.GITHUB_TIMEOUT_MS },
+      request: {
+        fetch: (url, options) =>
+          fetch(url, {
+            ...options,
+            signal: options.signal ?? AbortSignal.timeout(env.GITHUB_TIMEOUT_MS),
+          }),
+      },
     }),
   });
   return app.getInstallationOctokit(installationId);

@@ -26,11 +26,18 @@ export const SKIP_LABELS = {
   file_limit: 'Over the per-PR file limit',
 };
 
+/** Human wording for why one file could not be reviewed. */
+export function describeFileFailure(error) {
+  if (error === 'time_budget_exceeded') return 'the review ran out of time';
+  if (error === 'invalid_output') return 'the AI returned an unusable answer';
+  return 'the AI providers failed';
+}
+
 /** Human wording for a failure code saved on a review. */
 export function describeFailure(error) {
   if (!error) return 'The review did not complete.';
   if (error === 'all_files_failed')
-    return 'The AI providers failed for every file, so nothing could be reviewed.';
+    return 'No file could be reviewed (the AI providers failed or the review ran out of time).';
   if (error === 'database_unavailable')
     return 'The database was unavailable, so the review was not started.';
   if (error.startsWith('github_error_'))

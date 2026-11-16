@@ -26,6 +26,8 @@ Object.assign(process.env, {
   GEMINI_MODEL: 'test-gemini-model',
   // Space LLM requests by 1 ms in tests; the production default (2 s) would only slow them down.
   LLM_MIN_INTERVAL_MS: '1',
+  // Short, so the "GitHub never answers" test finishes quickly; mocked replies are instant.
+  GITHUB_TIMEOUT_MS: '400',
 });
 
 // mongodb-memory-server looks for its mongod binary relative to the current working

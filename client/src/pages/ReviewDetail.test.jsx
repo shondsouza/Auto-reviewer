@@ -68,9 +68,7 @@ describe('ReviewDetail', () => {
       },
     });
     renderDetail();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'AI providers failed for every file',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('No file could be reviewed');
   });
 
   it('lists files that could not be reviewed', async () => {
@@ -84,6 +82,7 @@ describe('ReviewDetail', () => {
     });
     renderDetail();
     expect(await screen.findByText('src/bad.js')).toBeInTheDocument();
+    expect(screen.getByText(/the AI returned an unusable answer/)).toBeInTheDocument();
     expect(screen.getByText('Partial')).toBeInTheDocument();
   });
 

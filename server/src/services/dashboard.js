@@ -1,7 +1,6 @@
+import { CATEGORIES, SEVERITIES } from '../config/constants.js';
 import { findReviewById, findReviews, getReviewStats } from '../store/index.js';
 
-const SEVERITIES = ['critical', 'warning', 'info'];
-const CATEGORIES = ['bug', 'security', 'error-handling', 'logic', 'performance'];
 const DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 

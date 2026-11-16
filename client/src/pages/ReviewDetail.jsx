@@ -10,6 +10,7 @@ import { useFetch } from '../hooks/useFetch.js';
 import {
   SKIP_LABELS,
   describeFailure,
+  describeFileFailure,
   formatDateTime,
   formatDuration,
   isGithubUrl,
@@ -130,7 +131,7 @@ function Detail({ review: r }) {
           render={(f) => (
             <>
               <code>{f.path}</code>
-              <span className="text-crit-fg"> · the AI providers failed</span>
+              <span className="text-crit-fg"> · {describeFileFailure(f.error)}</span>
             </>
           )}
         />

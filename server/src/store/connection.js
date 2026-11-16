@@ -8,7 +8,7 @@ import { Review } from './reviewModel.js';
  * @returns {Promise<void>}
  */
 export async function connectDb(uri) {
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000 });
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000, socketTimeoutMS: 30_000 });
   await Review.init();
 }
 

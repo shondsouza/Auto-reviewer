@@ -13,6 +13,9 @@ export const logger = pino({
       'req.headers.authorization',
       'req.headers["x-hub-signature-256"]',
       '*.authorization',
+      // Octokit errors carry the failed request; its token is already masked, this is a second lock.
+      'err.request.headers.authorization',
+      'err.response.headers["set-cookie"]',
       '*.apiKey',
       '*.privateKey',
       '*.GITHUB_PRIVATE_KEY',

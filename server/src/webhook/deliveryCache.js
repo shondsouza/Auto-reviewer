@@ -1,6 +1,6 @@
 /**
  * Bounded in-memory record of delivery IDs already handled. First line of defence
- * against GitHub redeliveries; the DB unique index (Phase 6) is the durable one.
+ * against GitHub redeliveries; the database's unique index is the durable one.
  * @param {number} [maxSize=1000] oldest IDs are evicted first
  * @returns {{ isDuplicate(deliveryId: string): boolean }} records the ID on first sight
  */

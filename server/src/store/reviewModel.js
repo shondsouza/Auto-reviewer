@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { CATEGORIES, SEVERITIES } from '../config/constants.js';
 
 const { Schema } = mongoose;
 
@@ -6,10 +7,10 @@ const commentSchema = new Schema(
   {
     path: { type: String, required: true },
     line: { type: Number, required: true },
-    severity: { type: String, enum: ['critical', 'warning', 'info'], required: true },
+    severity: { type: String, enum: SEVERITIES, required: true },
     category: {
       type: String,
-      enum: ['bug', 'security', 'error-handling', 'logic', 'performance'],
+      enum: CATEGORIES,
       required: true,
     },
     message: { type: String, required: true },

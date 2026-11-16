@@ -8,7 +8,7 @@ const MAX_SUGGESTION_CHARS = 1000;
  * (a zero-width space stops GitHub notifying people) so the bot cannot be used to ping users.
  */
 function clean(text, max) {
-  const trimmed = text.trim().replace(/@(?=[\w-])/g, '@​');
+  const trimmed = text.trim().replace(/@(?=[\w-])/g, '@\u200b');
   return trimmed.length > max ? `${trimmed.slice(0, max - 1)}…` : trimmed;
 }
 

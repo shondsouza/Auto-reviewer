@@ -1,4 +1,5 @@
 import { logger } from '../config/logger.js';
+import { inlineCode } from '../lib/markdown.js';
 import { getInstallationOctokit } from './client.js';
 
 const SEVERITY_LABEL = { critical: '🔴 Critical', warning: '🟠 Warning', info: '🔵 Info' };
@@ -17,7 +18,8 @@ export function formatCommentBody(c) {
 /** Fallback when GitHub rejects the inline comments: list the findings in the review body instead. */
 function formatFindingsList(comments) {
   const items = comments.map(
-    (c) => `- \`${c.path}:${c.line}\` ${SEVERITY_LABEL[c.severity]} · ${c.category}: ${c.message}`,
+    (c) =>
+      `- ${inlineCode(`${c.path}:${c.line}`)} ${SEVERITY_LABEL[c.severity]} · ${c.category}: ${c.message}`,
   );
   return ['**Findings** (could not be attached to the diff lines):', ...items].join('\n');
 }

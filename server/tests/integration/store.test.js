@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { claimReview, completeReview, failReview, findReviewById } from '../../src/store/index.js';
+import {
+  claimReview,
+  completeReview,
+  failReview,
+  findReviewById,
+  isDbConnected,
+} from '../../src/store/index.js';
 import { Review } from '../../src/store/reviewModel.js';
 import { startTestDb } from '../helpers/mongo.js';
 
@@ -228,6 +234,12 @@ describe('findReviewById', () => {
   it('returns null for unknown and malformed ids', async () => {
     expect(await findReviewById('0'.repeat(24))).toBeNull();
     expect(await findReviewById('not-an-id')).toBeNull();
+  });
+});
+
+describe('isDbConnected', () => {
+  it('is true while connected', () => {
+    expect(isDbConnected()).toBe(true);
   });
 });
 

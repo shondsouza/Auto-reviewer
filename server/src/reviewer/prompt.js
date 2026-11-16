@@ -1,7 +1,5 @@
 import { z } from 'zod';
-
-export const SEVERITIES = ['critical', 'warning', 'info'];
-export const CATEGORIES = ['bug', 'security', 'error-handling', 'logic', 'performance'];
+import { CATEGORIES, SEVERITIES } from '../config/constants.js';
 
 /**
  * What the LLM must return. Deliberately plain (no optional or nullable fields, no length
@@ -94,7 +92,7 @@ export function buildMessages(fileDiff, { maxComments }) {
     { role: 'system', content: SYSTEM_PROMPT(maxComments) },
     {
       role: 'user',
-      content: `File: ${fileDiff.path}\n\n<diff>\n${renderDiff(fileDiff)}\n</diff>`,
+      content: `File: ${fileDiff.path.replace(/\p{Cc}/gu, ' ')}\n\n<diff>\n${renderDiff(fileDiff)}\n</diff>`,
     },
   ];
 }

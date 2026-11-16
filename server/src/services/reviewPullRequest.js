@@ -1,8 +1,9 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { getPullRequestFiles, postReview } from '../github/index.js';
-import { filterFiles, rankComments, reviewDiff } from '../reviewer/index.js';
+import { filterFiles, rankComments } from '../reviewer/index.js';
 import { claimReview, completeReview, failReview } from '../store/index.js';
+import { reviewFilesWithinBudget } from './reviewFiles.js';
 import { FAILURE_NOTICE, buildSummary } from './summary.js';
 
 /**
@@ -37,13 +38,6 @@ function outcomeOf(startedAt, overrides = {}) {
   };
 }
 
-/** Review files one at a time: the LLM queue is sequential anyway, and it keeps memory flat. */
-async function reviewFiles(files) {
-  const results = [];
-  for (const file of files) results.push(await reviewDiff(file));
-  return results;
-}
-
 /** Post the failure notice; if even that fails there is nothing more to do but log it. */
 async function tryPostFailureNotice(job) {
   try {
@@ -66,7 +60,7 @@ async function run(job, startedAt) {
     return outcomeOf(startedAt, { filesSkipped: skipped });
   }
 
-  const results = await reviewFiles(reviewable);
+  const results = await reviewFilesWithinBudget(reviewable, env.REVIEW_TIME_BUDGET_MS);
   const filesFailed = results.filter((r) => r.error).map((r) => ({ path: r.path, error: r.error }));
   const filesReviewed = results
     .filter((r) => !r.error)

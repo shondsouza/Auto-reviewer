@@ -17,7 +17,7 @@ export function createWebhookRouter({ onReviewJob }) {
   const deliveries = createDeliveryCache();
 
   // express.raw keeps the body as a Buffer: the HMAC is over the exact bytes received.
-  router.post('/webhooks/github', express.raw({ type: '*/*', limit: '5mb' }), async (req, res) => {
+  router.post('/webhooks/github', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => {
     const deliveryId = req.get('x-github-delivery') ?? 'unknown';
 
     if (!(await verifySignature(req.body, req.get('x-hub-signature-256')))) {
@@ -25,6 +25,13 @@ export function createWebhookRouter({ onReviewJob }) {
       return res
         .status(401)
         .json({ error: { code: 'UNAUTHORIZED', message: 'Invalid signature' } });
+    }
+
+    if (deliveryId === 'unknown') {
+      // Without the id we cannot de-duplicate; GitHub always sends it.
+      return res
+        .status(400)
+        .json({ error: { code: 'VALIDATION_ERROR', message: 'Missing X-GitHub-Delivery header' } });
     }
 
     let result;

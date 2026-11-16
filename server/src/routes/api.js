@@ -1,6 +1,7 @@
 import cors from 'cors';
 import { Router } from 'express';
 import { z } from 'zod';
+import { SEVERITIES } from '../config/constants.js';
 import { env } from '../config/env.js';
 import { getReview, getStats, listReviews } from '../services/dashboard.js';
 import { errorBody, validateParams, validateQuery } from './middleware.js';
@@ -9,10 +10,10 @@ import { errorBody, validateParams, validateQuery } from './middleware.js';
 const optional = (schema) => z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 
 const listQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   repo: optional(z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'Must look like owner/name')),
-  severity: optional(z.enum(['critical', 'warning', 'info'])),
+  severity: optional(z.enum(SEVERITIES)),
 });
 
 const idParams = z.object({
