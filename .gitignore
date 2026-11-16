@@ -1,0 +1,22 @@
+# Secrets — never commit real env files or GitHub App private keys
+.env
+.env.*
+!.env.example
+*.pem
+
+# Dependencies
+node_modules/
+
+# Build output and caches
+dist/
+build/
+coverage/
+.vite/
+.vercel/
+
+# Logs and OS/editor noise
+*.log
+npm-debug.log*
+.DS_Store
+.idea/
+.vscode/
