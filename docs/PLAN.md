@@ -1,6 +1,6 @@
 # pr-sentinel — Project Plan
 
-> Status: **Phases 1–8 built** (MVP, persistence, dashboard, hardening). Next: Phase 9 (deploy and docs). The self-review is in [CODE_REVIEW.md](CODE_REVIEW.md).
+> Status: **Phases 1–8 built** (MVP, persistence, dashboard, hardening). Phase 9 (deploy config, README, LEARNING.md, demo files) is done in the repo; the Render, Vercel, Atlas and GitHub App steps are the developer's (README, "One-time setup"). The self-review is in [CODE_REVIEW.md](CODE_REVIEW.md).
 > This file is the source of truth for the design. If the plan changes during the build, this file is updated first.
 
 ## Contents
@@ -93,11 +93,11 @@ pr-sentinel/
       config/        env.js, logger.js, constants.js (severity and category lists)
       lib/           markdown.js (escape untrusted text for PR comments)
       webhook/       router.js, verifySignature.js, parseEvent.js, deliveryCache.js
-      github/        index.js, client.js, files.js, review.js, patch.js
+      github/        index.js, client.js, files.js, review.js, patch.js, deliveries.js
       reviewer/      index.js, reviewDiff.js, prompt.js, filter.js, rank.js
         providers/   groq.js, gemini.js
       queue/         index.js
-      services/      enqueueReview.js, reviewPullRequest.js, reviewFiles.js, summary.js, dashboard.js
+      services/      enqueueReview.js, reviewPullRequest.js, reviewFiles.js, recoverDeliveries.js, summary.js, dashboard.js
       store/         index.js, connection.js, reviewModel.js, reviewRepository.js
       routes/        api.js, health.js, middleware.js
       app.js         builds the Express app (exported, no listen)
@@ -110,7 +110,9 @@ pr-sentinel/
       components/    StatCard, ReviewsChart, ReviewsTable, Filters, SeverityBadge, ...
       pages/         Dashboard.jsx, ReviewDetail.jsx
       App.jsx
-  demo/              sample buggy files for demo PRs (Phase 9)
+  demo/              sample buggy files for demo PRs
+  render.yaml        Render Blueprint (backend)
+  client/vercel.json Vercel config (frontend)
   docs/              PLAN.md, CODE_REVIEW.md, LEARNING.md
   README.md
 ```

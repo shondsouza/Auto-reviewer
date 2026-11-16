@@ -1,16 +1,33 @@
 # pr-sentinel
 
-AI pull request review bot: a GitHub App that reviews PRs with a free LLM and shows results in a MERN dashboard.
+A GitHub App that reviews pull requests with an LLM, and a React dashboard that shows what it found.
 
-> Work in progress. The full README (architecture, engineering decisions, demo) is written in Phase 9. Design: [docs/PLAN.md](docs/PLAN.md).
+When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff, so only comments on lines the PR actually added survive. The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
+
+```
+GitHub ──webhook──▶ Express ──202──▶ GitHub
+                       │ verify HMAC · validate · de-duplicate
+                       ▼
+                  review queue (one PR at a time)
+                       │
+     GitHub API ◀──────┤ fetch files → filter noise
+                       │
+      Groq ▶ Gemini ◀──┤ one file per request, validated output
+                       │
+     GitHub API ◀──────┤ post one review: summary + inline comments
+                       ▼
+                    MongoDB ◀── REST API ◀── React dashboard
+```
+
+Design and decisions: [docs/PLAN.md](docs/PLAN.md). What a self-review of the code found: [docs/CODE_REVIEW.md](docs/CODE_REVIEW.md). Concepts explained for learning: [docs/LEARNING.md](docs/LEARNING.md).
 
 ## Cost: $0
 
-Hard rule for this project: every service below is on a free plan that needs **no credit card and no billing account**.
+Hard rule for this project: every service is on a free plan that needs **no credit card and no billing account**.
 
 | Service                                                  | Used for                            | Free-tier limits that matter                                                                                                                  |
 | -------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Groq](https://console.groq.com)                         | Primary LLM (`openai/gpt-oss-120b`) | 30 requests/min, 8,000 tokens/min, 1,000 requests/day, 200,000 tokens/day (verified on Groq's rate-limits page, Nov 2026)                     |
+| [Groq](https://console.groq.com)                         | Primary LLM (`openai/gpt-oss-120b`) | 30 requests/min, 8,000 tokens/min, 1,000 requests/day, 200,000 tokens/day (checked on Groq's rate-limits page, Nov 2026)                      |
 | [Google AI Studio (Gemini)](https://aistudio.google.com) | Fallback LLM                        | Quota varies by model and changes often; check your own at aistudio.google.com/rate-limit. **Never attach a billing account** to the project. |
 | [MongoDB Atlas M0](https://www.mongodb.com/atlas)        | Database                            | 512 MB storage, shared CPU/RAM                                                                                                                |
 | [Render](https://render.com) free web service            | Backend hosting                     | Sleeps after 15 min idle (cold start of about a minute); 750 instance hours/month                                                             |
@@ -18,34 +35,93 @@ Hard rule for this project: every service below is on a free plan that needs **n
 | [smee.io](https://smee.io)                               | Local webhook forwarding            | Free, no account                                                                                                                              |
 | GitHub App                                               | PR integration                      | Free; GitHub REST API limit 5,000 requests/hour per installation                                                                              |
 
-Limits are copied from each provider's docs at the time of writing and are re-checked in Phase 9.
+Limits are copied from each provider's documentation and can change; re-check them before relying on them.
 
-## Local setup (Phase 1)
+## Run it locally
+
+Needs Node 22.20 or newer.
 
 ```bash
 npm run install:all
-cp server/.env.example server/.env     # fill in values, see docs/PLAN.md section 7
+cp server/.env.example server/.env     # fill in the values, see "One-time setup"
 cp client/.env.example client/.env
 npm run dev:server    # http://localhost:3000/health
 npm run dev:client    # http://localhost:5173 (the dashboard)
-npm test              # server tests (client tests arrive in Phase 7)
+npm test              # server and client tests
+npm run lint
 ```
 
-## Run the full loop locally (smee.io + a test repo)
-
-Needs the one-time setup in `docs/PLAN.md` section 7 (GitHub App, smee channel, Atlas, API keys) written into `server/.env`.
+To run the whole loop on your machine, forward GitHub's webhooks with smee.io:
 
 ```bash
-npm run dev:server            # terminal 1: http://localhost:3000
-npm run smee                  # terminal 2: forwards smee.io -> localhost:3000/webhooks/github
-npm --prefix server run smoke:llm -- groq     # optional: verify each LLM key first
+npm run dev:server                                  # terminal 1
+npm run smee                                        # terminal 2: smee.io -> localhost:3000/webhooks/github
+npm --prefix server run smoke:llm -- groq           # optional: check each LLM key first
 npm --prefix server run smoke:llm -- gemini
 ```
 
-Then install the GitHub App on a **public throwaway repo**, push a branch with a few of the files from `demo/` (added in Phase 9) and open a pull request. The bot reviews it within a minute or two.
+Then install the App on a **public throwaway repo** and open a PR. The files in [demo/](demo/) have deliberate bugs for exactly this.
+
+## One-time setup
+
+These steps need your accounts, so they are yours to do.
+
+1. **MongoDB Atlas**: create a free M0 cluster, a database user, and allow network access from anywhere (Render's free tier has no fixed IP). Copy the connection string into `MONGODB_URI`.
+2. **Groq**: create an API key at console.groq.com/keys → `GROQ_API_KEY`.
+3. **Gemini**: create an API key in Google AI Studio, **without** a billing account. Open aistudio.google.com/rate-limit, pick a Flash model that shows free quota → `GEMINI_MODEL`.
+4. **GitHub App** (Settings → Developer settings → GitHub Apps → New):
+   - Webhook URL: your smee.io channel while developing, `https://<your-render-service>.onrender.com/webhooks/github` in production.
+   - Webhook secret: a long random string → `GITHUB_WEBHOOK_SECRET`.
+   - Repository permissions: **Pull requests: Read and write**, Contents: Read-only, Metadata: Read-only.
+   - Subscribe to events: **Pull request**.
+   - After creating it, note the App ID → `GITHUB_APP_ID`, and generate a private key (`.pem`). Put it in `GITHUB_PRIVATE_KEY` on one line with each newline written as `\n`. Never commit the `.pem` (it is git-ignored).
+5. **Local webhooks**: open smee.io, start a channel, put its URL in `WEBHOOK_PROXY_URL`.
+
+## Deploy
+
+**Backend on Render.** New → Blueprint, choose this repository; [render.yaml](render.yaml) describes the service. Enter the secrets it asks for (`sync: false` ones). Set `CLIENT_ORIGIN` to your Vercel URL, with no trailing path. Afterwards, change the GitHub App's webhook URL to the Render URL.
+
+**Frontend on Vercel.** New Project → import the repository, set the **Root Directory** to `client`, and add the environment variable `VITE_API_URL` = your Render URL. [client/vercel.json](client/vercel.json) makes deep links such as `/reviews/<id>` work.
+
+**Check it:**
+
+1. `https://<render-url>/health` returns `{"status":"ok", ...}` with `"db":"connected"`.
+2. Open a PR on a repository the App is installed on and watch it get reviewed.
+3. In the Render logs, look at the `req.ip` of a request and compare it with your own address. The server trusts exactly one proxy (`trust proxy: 1`); if Render puts two in front, every visitor would share one rate-limit bucket.
+
+### The free tier sleeps
+
+Render stops an idle free service after 15 minutes, and waking takes longer than GitHub's 10-second webhook timeout, so the first webhook after a nap fails, and GitHub does not retry on its own. Two things deal with this:
+
+- On start-up in production, the server asks GitHub for this App's deliveries from the last hour and requests a redelivery of the failed `pull_request` ones (GitHub's documented recovery). Redelivering is safe because a commit is only ever reviewed once.
+- The dashboard says "this is taking a while, the server may be waking up" instead of looking broken.
+
+Optional: point a free uptime pinger at `/health` every 10 minutes to keep the service awake.
 
 ## Dashboard
 
 `client/` is a React + Vite + Tailwind app that reads the server's read-only API (`GET /api/reviews`, `/api/reviews/:id`, `/api/stats`). It shows totals, reviews per day, issues by severity and category, and a filterable review history with a per-review detail page. Filters and the page number live in the URL, so a filtered view can be shared. It follows your OS light/dark setting.
 
-The API has no login yet (DLC 1), so install the GitHub App only on repositories whose review results you are happy to expose.
+## What it deliberately does not do
+
+- It never approves or blocks a PR: it only posts `COMMENT` reviews.
+- It comments only on lines the PR added, and never on style.
+- It reviews each commit once. A redelivered webhook, or a `reopened` PR with no new commit, does nothing.
+
+## Known limitations
+
+- **The dashboard API has no login.** Anyone with the URL can read every stored review. Install the App only on public demo repositories. (Planned: GitHub OAuth.)
+- **The review queue is in memory.** A restart loses queued jobs; a review that was running is picked up again after 10 minutes if the same commit is redelivered. The fix is a durable queue (BullMQ + Redis), which is not free.
+- **Free-tier LLM limits** allow roughly three files a minute on Groq, so a large PR takes a few minutes, and at most 10 files per PR are reviewed. A PR that runs past its 4-minute time budget is posted as a partial review.
+- **Comments are AI-generated** and can be wrong. Each review says so.
+
+The full list, with reasons, is in section 4 of [docs/CODE_REVIEW.md](docs/CODE_REVIEW.md).
+
+## Project layout
+
+```
+server/   Express API, webhook handler, review pipeline (see docs/PLAN.md section 2)
+client/   React dashboard
+demo/     sample buggy files for demo PRs
+docs/     PLAN.md, CODE_REVIEW.md, LEARNING.md
+```

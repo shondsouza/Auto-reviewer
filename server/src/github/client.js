@@ -4,15 +4,8 @@ import { env } from '../config/env.js';
 
 let app;
 
-/**
- * Authenticate as the GitHub App installation that sent the webhook. @octokit/app signs a
- * short-lived JWT with the private key, exchanges it for an installation token, and caches
- * that token until it expires. This is the only place credentials are handled.
- * @param {number} installationId from the webhook payload
- * @returns {Promise<import('@octokit/core').Octokit>}
- */
-export function getInstallationOctokit(installationId) {
-  // Created lazily so importing this module has no side effects.
+/** The GitHub App client, created lazily so importing this module has no side effects. */
+function getApp() {
   app ??= new App({
     appId: env.GITHUB_APP_ID,
     privateKey: env.GITHUB_PRIVATE_KEY,
@@ -30,5 +23,25 @@ export function getInstallationOctokit(installationId) {
       },
     }),
   });
-  return app.getInstallationOctokit(installationId);
+  return app;
+}
+
+/**
+ * Authenticate as the GitHub App installation that sent the webhook. @octokit/app signs a
+ * short-lived JWT with the private key, exchanges it for an installation token, and caches
+ * that token until it expires. This is the only place credentials are handled.
+ * @param {number} installationId from the webhook payload
+ * @returns {Promise<import('@octokit/core').Octokit>}
+ */
+export function getInstallationOctokit(installationId) {
+  return getApp().getInstallationOctokit(installationId);
+}
+
+/**
+ * Octokit authenticated as the App itself (a signed JWT), for App-level endpoints such as
+ * the webhook delivery log.
+ * @returns {import('@octokit/core').Octokit}
+ */
+export function getAppOctokit() {
+  return getApp().octokit;
 }
