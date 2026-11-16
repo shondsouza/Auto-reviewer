@@ -1,0 +1,242 @@
+import nock from 'nock';
+import { describe, expect, it } from 'vitest';
+import { prFile } from '../helpers/github.js';
+import { answer } from '../helpers/reviewer.js';
+import {
+  HEAD_SHA,
+  mockGeminiDown,
+  mockGroqByFile,
+  mockPrFiles,
+  mockReviewPost,
+  runWebhookToCompletion,
+  sourceFile,
+} from '../helpers/pipeline.js';
+import { API } from '../helpers/github.js';
+import { REVIEW_PATH } from '../helpers/pipeline.js';
+
+const normalise = (text) => text.replace(/reviewed in \d+s/, 'reviewed in Ns');
+
+describe('webhook to posted review (GitHub and LLM mocked)', () => {
+  it('posts exactly the expected review for a PR with findings and skipped files', async () => {
+    mockPrFiles([
+      sourceFile('src/users.js'),
+      sourceFile('src/orders.js'),
+      prFile('package-lock.json'),
+      prFile('logo.png', { patch: undefined, status: 'added' }),
+    ]);
+    mockGroqByFile({
+      'src/users.js': answer(
+        {
+          line: 2,
+          severity: 'critical',
+          category: 'security',
+          message: 'The query is built from user input, which allows SQL injection.',
+          suggestion: 'Use a parameterised query.',
+        },
+        {
+          line: 3,
+          severity: 'info',
+          category: 'performance',
+          message: 'This runs a query inside a loop.',
+          suggestion: '',
+        },
+      ),
+      'src/orders.js': answer({
+        line: 2,
+        severity: 'warning',
+        category: 'bug',
+        message: 'save() is async but is not awaited.',
+        suggestion: 'await save(x)',
+      }),
+    });
+    mockGeminiDown();
+    const post = mockReviewPost();
+
+    const { response, outcome } = await runWebhookToCompletion();
+
+    expect(response.status).toBe(202);
+    expect(post.bodies).toHaveLength(1);
+    expect({ ...post.bodies[0], body: normalise(post.bodies[0].body) }).toEqual({
+      commit_id: HEAD_SHA,
+      event: 'COMMENT',
+      body: [
+        '### 🛡️ pr-sentinel review',
+        'Reviewed 2 files and found 3 issues: 🔴 1 critical · 🟠 1 warning · 🔵 1 info',
+        '<details><summary>Skipped 2 files</summary>\n\n- `package-lock.json`: lock file\n- `logo.png`: binary or image\n\n</details>',
+        '<sub>Commit `9fceb02` reviewed in Ns with groq. AI-generated: verify before acting.</sub>',
+      ].join('\n\n'),
+      comments: [
+        {
+          path: 'src/users.js',
+          line: 2,
+          side: 'RIGHT',
+          body: '**🔴 Critical · security**\n\nThe query is built from user input, which allows SQL injection.\n\n**Suggestion:** Use a parameterised query.',
+        },
+        {
+          path: 'src/orders.js',
+          line: 2,
+          side: 'RIGHT',
+          body: '**🟠 Warning · bug**\n\nsave() is async but is not awaited.\n\n**Suggestion:** await save(x)',
+        },
+        {
+          path: 'src/users.js',
+          line: 3,
+          side: 'RIGHT',
+          body: '**🔵 Info · performance**\n\nThis runs a query inside a loop.',
+        },
+      ],
+    });
+    expect(outcome).toMatchObject({
+      status: 'completed',
+      githubReviewId: 777,
+      providers: ['groq'],
+      totalFindings: 3,
+      filesReviewed: [
+        { path: 'src/users.js', provider: 'groq' },
+        { path: 'src/orders.js', provider: 'groq' },
+      ],
+      filesSkipped: [
+        { path: 'package-lock.json', reason: 'lock_file' },
+        { path: 'logo.png', reason: 'binary' },
+      ],
+      filesFailed: [],
+    });
+  });
+
+  it('posts a short "no significant issues" summary and no inline comments when the model finds nothing', async () => {
+    mockPrFiles([sourceFile('src/clean.js')]);
+    mockGroqByFile({});
+    const post = mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(post.bodies[0].body).toContain('✅ No significant issues found in the 1 file reviewed.');
+    expect(post.bodies[0]).not.toHaveProperty('comments');
+    expect(outcome).toMatchObject({ status: 'completed', comments: [], totalFindings: 0 });
+  });
+
+  it('keeps only the 5 most severe findings across files and says how many were cut', async () => {
+    mockPrFiles([sourceFile('a.js', 4), sourceFile('b.js', 4), sourceFile('c.js', 4)]);
+    const three = (severity, category) =>
+      answer(
+        { line: 2, severity, category, message: `${severity} 1` },
+        { line: 3, severity, category, message: `${severity} 2` },
+        { line: 4, severity, category, message: `${severity} 3` },
+      );
+    mockGroqByFile({
+      'a.js': three('info', 'bug'),
+      'b.js': three('critical', 'security'),
+      'c.js': three('warning', 'logic'),
+    });
+    const post = mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    const severities = post.bodies[0].comments.map((c) => c.body.match(/Critical|Warning|Info/)[0]);
+    expect(severities).toEqual(['Critical', 'Critical', 'Critical', 'Warning', 'Warning']);
+    expect(post.bodies[0].body).toContain('found 5 issues (the 5 most severe of 9)');
+    expect(outcome.totalFindings).toBe(9);
+    expect(outcome.comments).toHaveLength(5);
+  });
+
+  it('drops hallucinated line numbers so GitHub never receives them', async () => {
+    mockPrFiles([sourceFile('src/a.js')]);
+    mockGroqByFile({
+      'src/a.js': answer({ line: 2, message: 'real' }, { line: 57, message: 'invented' }),
+    });
+    const post = mockReviewPost();
+
+    await runWebhookToCompletion();
+
+    expect(post.bodies[0].comments.map((c) => c.line)).toEqual([2]);
+  });
+
+  it('posts nothing when every file is skipped', async () => {
+    mockPrFiles([prFile('package-lock.json'), prFile('dist/app.min.js')]);
+    const groq = mockGroqByFile({});
+    const post = mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(post.bodies).toHaveLength(0);
+    expect(groq.requests).toBe(0);
+    expect(outcome.status).toBe('completed');
+    expect(outcome.filesSkipped).toHaveLength(2);
+  });
+
+  it('reports a partial review when one file could not be reviewed', async () => {
+    mockPrFiles([sourceFile('good.js'), sourceFile('bad.js')]);
+    mockGroqByFile({ 'good.js': answer({ line: 2, message: 'real' }), 'bad.js': { status: 401 } });
+    mockGeminiDown();
+    const post = mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(outcome.status).toBe('partial');
+    expect(outcome.filesFailed).toEqual([
+      { path: 'bad.js', error: expect.stringMatching(/^all_providers_failed/) },
+    ]);
+    expect(post.bodies[0].body).toContain('1 file could not be reviewed');
+    expect(post.bodies[0].comments).toHaveLength(1);
+  });
+
+  it('posts a failure notice instead of silence when no file could be reviewed', async () => {
+    mockPrFiles([sourceFile('a.js')]);
+    mockGroqByFile({ 'a.js': { status: 401 } });
+    mockGeminiDown();
+    const post = mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(outcome).toMatchObject({
+      status: 'failed',
+      error: 'all_files_failed',
+      githubReviewId: null,
+    });
+    expect(post.bodies[0].body).toContain('could not be completed');
+    expect(post.bodies[0]).not.toHaveProperty('comments');
+  });
+
+  it('falls back to a summary-only review when GitHub rejects the inline comments', async () => {
+    mockPrFiles([sourceFile('a.js')]);
+    mockGroqByFile({ 'a.js': answer({ line: 2, message: 'real' }) });
+    const bodies = [];
+    nock(API)
+      .post(REVIEW_PATH, (b) => (bodies.push(b), true))
+      .reply(422, { message: 'Unprocessable' });
+    nock(API)
+      .post(REVIEW_PATH, (b) => (bodies.push(b), true))
+      .reply(200, { id: 5, html_url: 'https://x' });
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1].body).toContain('`a.js:2`');
+    expect(outcome).toMatchObject({ status: 'completed', githubReviewId: 5 });
+  });
+
+  it('never throws when GitHub fails, and still tries to tell the PR author', async () => {
+    mockPrFiles([sourceFile('a.js')]);
+    mockGroqByFile({ 'a.js': answer({ line: 2, message: 'real' }) });
+    const post = mockReviewPost({ status: 403 });
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(outcome).toMatchObject({ status: 'failed', error: 'github_error_403' });
+    expect(post.bodies.at(-1).body).toContain('could not be completed');
+  });
+
+  it('never throws when listing the files fails', async () => {
+    const { mockInstallationToken } = await import('../helpers/github.js');
+    mockInstallationToken(987654);
+    nock(API)
+      .get('/repos/octocat/hello-world/pulls/42/files')
+      .query(true)
+      .reply(404, { message: 'Not Found' });
+    mockReviewPost({ status: 403 });
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(outcome).toMatchObject({ status: 'failed', error: 'github_error_404' });
+  });
+});

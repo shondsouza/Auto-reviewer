@@ -30,3 +30,16 @@ npm run dev:server    # http://localhost:3000/health
 npm run dev:client    # http://localhost:5173
 npm test              # server tests (client tests arrive in Phase 7)
 ```
+
+## Run the full loop locally (smee.io + a test repo)
+
+Needs the one-time setup in `docs/PLAN.md` section 7 (GitHub App, smee channel, Atlas, API keys) written into `server/.env`.
+
+```bash
+npm run dev:server            # terminal 1: http://localhost:3000
+npm run smee                  # terminal 2: forwards smee.io -> localhost:3000/webhooks/github
+npm --prefix server run smoke:llm -- groq     # optional: verify each LLM key first
+npm --prefix server run smoke:llm -- gemini
+```
+
+Then install the GitHub App on a **public throwaway repo**, push a branch with a few of the files from `demo/` (added in Phase 9) and open a pull request. The bot reviews it within a minute or two.

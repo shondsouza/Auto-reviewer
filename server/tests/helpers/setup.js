@@ -24,6 +24,8 @@ Object.assign(process.env, {
   GROQ_MODEL: 'test-groq-model',
   GEMINI_API_KEY: 'test-gemini-key',
   GEMINI_MODEL: 'test-gemini-model',
+  // Space LLM requests by 1 ms in tests; the production default (2 s) would only slow them down.
+  LLM_MIN_INTERVAL_MS: '1',
 });
 
 // mongodb-memory-server looks for its mongod binary relative to the current working
