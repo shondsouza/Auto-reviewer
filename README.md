@@ -2,7 +2,7 @@
 
 A GitHub App that reviews pull requests with an LLM, and a React dashboard that shows what it found.
 
-**Live dashboard:** https://pr-sentinel-mu.vercel.app (API: https://pr-sentinel-server.onrender.com/health). The backend runs on Render's free tier, so the first load after a quiet period can take about a minute.
+**Live dashboard:** https://autoreviewerapp-mu.vercel.app (API: https://pr-sentinel-server.onrender.com/health). The backend runs on Render's free tier, so the first load after a quiet period can take about a minute.
 
 When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff, so only comments on lines the PR actually added survive. The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
 

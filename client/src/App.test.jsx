@@ -40,7 +40,7 @@ describe('App routing', () => {
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
     expect(screen.getByRole('link', { name: /source on github/i })).toHaveAttribute(
       'href',
-      'https://github.com/shondsouza/pr-sentinel',
+      'https://github.com/shondsouza/Auto-reviewer',
     );
   });
 

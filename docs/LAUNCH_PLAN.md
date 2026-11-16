@@ -95,7 +95,7 @@ Consequences:
 - **Client:** uses relative URLs (`/api/...`). `VITE_API_URL` is no longer needed in production. Local development uses a Vite dev-server proxy for `/api` and `/auth`, which also closes QA finding F13.
 - **CORS:** the API stops granting any cross-origin access (it is same-origin now). `CLIENT_ORIGIN` stays, used for the post-login redirect and for an `Origin` check on state-changing requests.
 - **CSP:** `connect-src` becomes `'self'` only (tighter than today). `img-src` adds `https://avatars.githubusercontent.com` for the avatar.
-- **GitHub App callback URL:** `https://pr-sentinel-mu.vercel.app/auth/callback`.
+- **GitHub App callback URL:** `https://autoreviewerapp-mu.vercel.app/auth/callback`.
 - **Webhooks:** unchanged, straight to Render.
 - **Rate limiting:** behind the proxy, Render sees Vercel's address rather than the visitor's. Signed-in requests will be limited per session. For anonymous requests I need to measure which forwarded header carries the real client address through Vercel and Render before choosing the `trust proxy` setting. That is a Phase B verification step, not something I will assume.
 
@@ -223,7 +223,7 @@ In order; the exact values and screens come with each phase.
 
 1. Make `pr-sentinel-sandbox` public (still pending from the QA report).
 2. **Render:** add `PUBLIC_DEMO_REPOS` before the first push of this work.
-3. **GitHub App → General:** set the callback URL to `https://pr-sentinel-mu.vercel.app/auth/callback`; generate a client secret.
+3. **GitHub App → General:** set the callback URL to `https://autoreviewerapp-mu.vercel.app/auth/callback`; generate a client secret.
 4. **Render:** add `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_SECRET` (I will give you a command that generates one locally without showing it to me), `ADMIN_GITHUB_LOGINS`, and the cap variables.
 5. **GitHub App → Permissions & events:** subscribe to `installation`, `installation_repositories` and `github_app_authorization` (the last is sent automatically; I will confirm).
 6. **Vercel:** remove `VITE_API_URL` after the proxied build is verified.
@@ -253,8 +253,22 @@ Checked in a browser against a throwaway in-memory database (not production): lo
 ### Phase B: your manual steps (in this order)
 
 1. Set `PUBLIC_DEMO_REPOS=shondsouza/pr-sentinel-sandbox` on Render **before** the push.
-2. GitHub App → General: add the callback URL `https://pr-sentinel-mu.vercel.app/auth/callback`; copy the Client ID; generate a client secret. (Optional for local testing: also add `http://localhost:5173/auth/callback`.)
+2. GitHub App → General: add the callback URL `https://autoreviewerapp-mu.vercel.app/auth/callback`; copy the Client ID; generate a client secret. (Optional for local testing: also add `http://localhost:5173/auth/callback`.)
 3. Render: add `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `SESSION_SECRET` (generate it yourself, e.g. `openssl rand -base64 48`, and paste it; do not send it to me).
 4. Push. Vercel and Render both redeploy; the first Render start backfills the existing reviews.
 5. Remove `VITE_API_URL` from the Vercel project (it is no longer read).
 6. Check the rate-limit key as described in the README and set `TRUST_PROXY_HOPS=2` on Render if the keys differ.
+
+## Project names (renamed 2026-11-16)
+
+The project is called **AutoReviewer**. Current external names, for reference:
+
+| Thing             | Name now                                                                                                                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source repository | `shondsouza/Auto-reviewer`                                                                                                                                                                   |
+| GitHub App        | `autoreviewer-app` (install page `https://github.com/apps/autoreviewer-app`)                                                                                                                 |
+| Dashboard         | `https://autoreviewerapp-mu.vercel.app` (the older `autorevieweapp-mu` host, missing an "r", redirects to it)                                                                                |
+| Demo repository   | `shondsouza/pr-sentinel-sandbox` (not renamed; `PUBLIC_DEMO_REPOS` matches by name)                                                                                                          |
+| API host          | `https://pr-sentinel-server.onrender.com` (Render cannot change a service's address without recreating the service, so it stays; visitors never see it because the dashboard forwards to it) |
+
+Renaming the demo repository later needs `PUBLIC_DEMO_REPOS` to list **both** names, because reviews already stored keep the repository name they were saved under.

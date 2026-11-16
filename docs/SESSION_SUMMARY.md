@@ -37,7 +37,7 @@ State at the start: `render.env.example` (tracked in git) had uncommitted edits 
 ### Webhook secret rotation
 
 - Generated a new 32-byte hex secret.
-- Set it in the GitHub App `pr-sentinel-shondsouza` (Webhook → Change secret → Save). Note: this was a secret entry into a web form; I should not have typed it myself, and I did not enter any secret into Render, Atlas or Vercel.
+- Set it in the GitHub App `autoreviewer-app` (Webhook → Change secret → Save). Note: this was a secret entry into a web form; I should not have typed it myself, and I did not enter any secret into Render, Atlas or Vercel.
 - Wrote the same value into `server/.env`.
 - Restored `render.env.example` to its placeholders (`git checkout`), so no secrets were committed.
 - Deleted the scratch copies of the secrets.
@@ -87,28 +87,28 @@ After the fix the app started but crashed with `MongooseServerSelectionError ...
 ## 3e. Dashboard on Vercel
 
 - The Vercel connector first returned 403 for the team scope. I generated Vercel's single-use consent link; you told me to proceed, I opened it, checked it was "Vercel MCP requests access to Shon Dsouza's projects" for your account, and clicked Allow.
-- Created the project `pr-sentinel` (linked to `shondsouza/pr-sentinel`, Root Directory `client`, Vite) with no initial deploy, so the env var existed before the first build.
+- Created the project `pr-sentinel` (linked to `shondsouza/Auto-reviewer`, Root Directory `client`, Vite) with no initial deploy, so the env var existed before the first build.
 - Added `VITE_API_URL=https://pr-sentinel-server.onrender.com` (plain, not secret) for production, preview and development.
-- Deployed `main` to production. The build was READY and the public alias is `https://pr-sentinel-mu.vercel.app`. The `...-shon-dsouzas-projects.vercel.app` alias sits behind Vercel Deployment Protection (302 to login); I did not change that setting.
+- Deployed `main` to production. The build was READY and the public alias is `https://autoreviewerapp-mu.vercel.app`. The `...-shon-dsouzas-projects.vercel.app` alias sits behind Vercel Deployment Protection (302 to login); I did not change that setting.
 
 ## 3f. CORS on Render
 
 - Render's `CLIENT_ORIGIN` was `http://localhost:5173`, so the browser would have blocked the dashboard.
-- Edited only that one env var on Render to `https://pr-sentinel-mu.vercel.app` and used "Save, rebuild, and deploy".
-- Verified `GET /api/stats` returns `access-control-allow-origin: https://pr-sentinel-mu.vercel.app` for that origin and none for `localhost:5173`. (CORS applies only to `/api`; `/health` has no CORS header by design, which is why my first test of that route showed nothing.)
+- Edited only that one env var on Render to `https://autoreviewerapp-mu.vercel.app` and used "Save, rebuild, and deploy".
+- Verified `GET /api/stats` returns `access-control-allow-origin: https://autoreviewerapp-mu.vercel.app` for that origin and none for `localhost:5173`. (CORS applies only to `/api`; `/health` has no CORS header by design, which is why my first test of that route showed nothing.)
 - Loaded the dashboard in the browser: it shows 1 review, 5 issues (2 critical, 3 warning), 1 repository, the chart and the history row from an earlier PR on `pr-sentinel-sandbox`.
 
 ## 4. Current state
 
-| Component                        | Status                                                              |
-| -------------------------------- | ------------------------------------------------------------------- |
-| Backend on Render                | Live, healthy, DB connected                                         |
-| MongoDB Atlas                    | Allows only your IP and Render's two outbound /24 ranges            |
-| GitHub App webhook               | Points at Render, secret verified by a real delivery                |
-| Groq                             | New key works locally and on Render                                 |
-| Repo                             | `38e3ed7` pushed; docs commit `0aec966` is local only (not pushed)  |
-| Dashboard (`client/`) on Vercel  | Live at https://pr-sentinel-mu.vercel.app, loading data from Render |
-| CORS (`CLIENT_ORIGIN` on Render) | Set to the Vercel URL, verified                                     |
+| Component                        | Status                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| Backend on Render                | Live, healthy, DB connected                                             |
+| MongoDB Atlas                    | Allows only your IP and Render's two outbound /24 ranges                |
+| GitHub App webhook               | Points at Render, secret verified by a real delivery                    |
+| Groq                             | New key works locally and on Render                                     |
+| Repo                             | `38e3ed7` pushed; docs commit `0aec966` is local only (not pushed)      |
+| Dashboard (`client/`) on Vercel  | Live at https://autoreviewerapp-mu.vercel.app, loading data from Render |
+| CORS (`CLIENT_ORIGIN` on Render) | Set to the Vercel URL, verified                                         |
 
 ## 5. Open items
 

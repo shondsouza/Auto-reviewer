@@ -2,8 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { loginUrl } from '../api/me.js';
 
 const INSTALL_URL =
-  import.meta.env.VITE_INSTALL_URL ??
-  'https://github.com/apps/pr-sentinel-shondsouza/installations/new';
+  import.meta.env.VITE_INSTALL_URL ?? 'https://github.com/apps/autoreviewer-app/installations/new';
 
 const NOTICES = {
   failed: 'Sign-in did not complete. Please try again.',

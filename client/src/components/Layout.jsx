@@ -3,7 +3,7 @@ import { useMe } from '../hooks/useMe.js';
 import AccountMenu from './AccountMenu.jsx';
 import AccountNotices from './AccountNotices.jsx';
 
-const SOURCE_URL = 'https://github.com/shondsouza/pr-sentinel';
+const SOURCE_URL = 'https://github.com/shondsouza/Auto-reviewer';
 
 /** Page frame: skip link, header with the app name, centred content, footer. */
 export default function Layout() {
