@@ -6,6 +6,8 @@ import { reviewPullRequest } from './reviewPullRequest.js';
  * @typedef {Object} ReviewJob
  * @property {string} deliveryId X-GitHub-Delivery header
  * @property {number} installationId
+ * @property {number} repoId GitHub's numeric repository id; access control is by id, not name
+ * @property {boolean} repoPrivate
  * @property {string} owner
  * @property {string} repo
  * @property {number} prNumber

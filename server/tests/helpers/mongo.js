@@ -1,6 +1,7 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { connectDb, disconnectDb } from '../../src/store/index.js';
 import { Review } from '../../src/store/reviewModel.js';
+import { Session } from '../../src/store/sessionModel.js';
 
 /**
  * Start an in-memory MongoDB and connect the store to it. A real server means real index
@@ -13,7 +14,7 @@ export async function startTestDb() {
   await connectDb(uri);
   return {
     uri,
-    clear: () => Review.deleteMany({}).then(() => undefined),
+    clear: () => Promise.all([Review.deleteMany({}), Session.deleteMany({})]).then(() => undefined),
     async stop() {
       await disconnectDb();
       await server.stop();

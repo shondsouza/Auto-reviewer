@@ -13,6 +13,8 @@ const SHA = '9fceb02d0ae598e95dc970b74767f19372d61af8';
 const job = (over = {}) => ({
   deliveryId: 'delivery-1',
   installationId: 987654,
+  repoId: 1296269,
+  repoPrivate: false,
   owner: 'octocat',
   repo: 'hello-world',
   prNumber: 42,
@@ -44,6 +46,8 @@ const outcome = (over = {}) => ({
   error: null,
   ...over,
 });
+/** Sees everything seeded for octocat/hello-world (the repo these tests use). */
+const scope = { repoIds: [1296269], repoNames: [] };
 const aged = (id, ms) =>
   Review.collection.updateOne(
     { _id: new Review.base.Types.ObjectId(id) },
@@ -65,7 +69,7 @@ describe('claimReview', () => {
   it('creates an in_progress review with the job details and returns its id', async () => {
     const id = await claimReview(job());
     expect(id).toMatch(/^[0-9a-f]{24}$/);
-    expect(await findReviewById(id)).toMatchObject({
+    expect(await findReviewById(id, scope)).toMatchObject({
       id,
       status: 'in_progress',
       repoFullName: 'octocat/hello-world',
@@ -76,6 +80,8 @@ describe('claimReview', () => {
       author: 'octocat',
       headSha: SHA,
       installationId: 987654,
+      repoId: 1296269,
+      repoPrivate: false,
       deliveryId: 'delivery-1',
       comments: [],
     });
@@ -127,7 +133,7 @@ describe('claimReview', () => {
     const again = await claimReview(job({ deliveryId: 'retry' }));
 
     expect(again).toBe(id);
-    expect(await findReviewById(id)).toMatchObject({
+    expect(await findReviewById(id, scope)).toMatchObject({
       status: 'in_progress',
       deliveryId: 'retry',
       error: null,
@@ -171,7 +177,7 @@ describe('completeReview and failReview', () => {
       }),
     );
 
-    expect(await findReviewById(id)).toMatchObject({
+    expect(await findReviewById(id, scope)).toMatchObject({
       status: 'partial',
       providers: ['groq', 'gemini'],
       durationMs: 8450,
@@ -205,7 +211,7 @@ describe('completeReview and failReview', () => {
         filesReviewed: [],
       }),
     );
-    const stored = await findReviewById(id);
+    const stored = await findReviewById(id, scope);
     expect(stored).toMatchObject({
       status: 'failed',
       error: 'github_error_403',
@@ -219,21 +225,21 @@ describe('completeReview and failReview', () => {
       comments: [{ path: 'a.js', line: 1, severity: 'blocker', category: 'bug', message: 'm' }],
     });
     await expect(completeReview(id, bad)).rejects.toThrow(/severity/);
-    expect((await findReviewById(id)).status).toBe('in_progress');
+    expect((await findReviewById(id, scope)).status).toBe('in_progress');
   });
 });
 
 describe('findReviewById', () => {
   it('returns a plain object without Mongoose internals', async () => {
-    const stored = await findReviewById(await claimReview(job()));
+    const stored = await findReviewById(await claimReview(job()), scope);
     expect(stored).not.toHaveProperty('_id');
     expect(stored).not.toHaveProperty('__v');
     expect(stored.createdAt).toBeInstanceOf(Date);
   });
 
   it('returns null for unknown and malformed ids', async () => {
-    expect(await findReviewById('0'.repeat(24))).toBeNull();
-    expect(await findReviewById('not-an-id')).toBeNull();
+    expect(await findReviewById('0'.repeat(24), scope)).toBeNull();
+    expect(await findReviewById('not-an-id', scope)).toBeNull();
   });
 });
 

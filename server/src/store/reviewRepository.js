@@ -11,6 +11,8 @@ const DUPLICATE_KEY = 11000;
 function jobFields(job) {
   return {
     installationId: job.installationId,
+    repoId: job.repoId,
+    repoPrivate: job.repoPrivate,
     owner: job.owner,
     repo: job.repo,
     prTitle: job.prTitle,
@@ -31,6 +33,29 @@ function toPlain(doc) {
   if (!doc) return null;
   const { _id, __v, ...rest } = doc;
   return { id: String(_id), ...rest };
+}
+
+/**
+ * @typedef {Object} AccessScope who may read which reviews. A review is visible when its
+ *   `repoId` is in `repoIds` (repositories the signed-in user can access on GitHub) or its
+ *   `repoFullName` is in `repoNames` (public demo repositories). Both empty means nothing.
+ * @property {number[]} repoIds
+ * @property {string[]} repoNames
+ */
+
+/**
+ * MongoDB filter for an access scope. Every dashboard read goes through this, and the scope
+ * argument is required everywhere, so there is no way to read reviews "without a scope".
+ * @param {AccessScope} scope
+ */
+export function scopeFilter(scope) {
+  if (!scope || !Array.isArray(scope.repoIds) || !Array.isArray(scope.repoNames)) {
+    throw new TypeError('an access scope is required');
+  }
+  const any = [];
+  if (scope.repoIds.length > 0) any.push({ repoId: { $in: scope.repoIds } });
+  if (scope.repoNames.length > 0) any.push({ repoFullName: { $in: scope.repoNames } });
+  return any.length > 0 ? { $or: any } : { _id: { $in: [] } }; // empty $in matches nothing
 }
 
 /**
@@ -73,6 +98,27 @@ export async function claimReview(job) {
     { returnDocument: 'after', runValidators: true, projection: { _id: 1 } },
   ).lean();
   return reclaimed ? String(reclaimed._id) : null;
+}
+
+/**
+ * Repositories that have reviews but no stored repository id (reviews saved before login existed).
+ * @returns {Promise<{ installationId: number, owner: string, repo: string }[]>}
+ */
+export async function listReposMissingRepoId() {
+  const rows = await Review.aggregate([
+    { $match: { repoId: { $exists: false } } },
+    { $group: { _id: { installationId: '$installationId', owner: '$owner', repo: '$repo' } } },
+  ]);
+  return rows.map((r) => r._id);
+}
+
+/** Record the repository id on every review of one repository that lacks it. */
+export async function setRepoIdForRepo({ installationId, owner, repo }, { repoId, repoPrivate }) {
+  const { modifiedCount } = await Review.updateMany(
+    { installationId, owner, repo, repoId: { $exists: false } },
+    { $set: { repoId, repoPrivate } },
+  );
+  return modifiedCount;
 }
 
 function outcomeFields(outcome) {
@@ -119,15 +165,19 @@ export function failReview(id, outcome) {
 
 /**
  * @param {string} id
- * @returns {Promise<object|null>} plain object, or null when the id is unknown or malformed
+ * @param {AccessScope} scope
+ * @returns {Promise<object|null>} plain object, or null when the id is unknown, malformed, or
+ *   outside the scope. Callers cannot tell those apart, so ids are never confirmed.
  */
-export async function findReviewById(id) {
+export async function findReviewById(id, scope) {
+  const access = scopeFilter(scope);
   if (!mongoose.isValidObjectId(id)) return null;
-  return toPlain(await Review.findById(id).lean());
+  return toPlain(await Review.findOne({ _id: id, ...access }).lean());
 }
 
 // Only what the list view needs: the heavy per-comment text stays in the database.
 const LIST_PROJECTION = {
+  repoId: 1,
   repoFullName: 1,
   prNumber: 1,
   prTitle: 1,
@@ -145,12 +195,12 @@ const LIST_PROJECTION = {
 
 /**
  * One page of reviews, newest first, for the dashboard list.
- * @param {{ page: number, limit: number, repo?: string, severity?: 'critical'|'warning'|'info' }} query
- *   `severity` keeps reviews that have at least one comment of that severity
+ * @param {{ page: number, limit: number, repo?: string, severity?: 'critical'|'warning'|'info',
+ *   scope: AccessScope }} query `severity` keeps reviews that have at least one comment of that severity
  * @returns {Promise<{ items: object[], total: number }>} plain objects, never Mongoose documents
  */
-export async function findReviews({ page, limit, repo, severity }) {
-  const filter = {};
+export async function findReviews({ page, limit, repo, severity, scope }) {
+  const filter = scopeFilter(scope);
   if (repo) filter.repoFullName = repo;
   if (severity) filter['comments.severity'] = severity;
 
@@ -170,14 +220,14 @@ const countsOf = (rows) => Object.fromEntries(rows.map((r) => [r._id, r.n]));
 
 /**
  * Aggregate numbers for the dashboard. Reviews still in progress are ignored.
- * @param {{ since: Date }} params start of the per-day window
+ * @param {{ since: Date, scope: AccessScope }} params start of the per-day window, and who is asking
  * @returns {Promise<{ reviews: number, bySeverity: Record<string, number>, byCategory: Record<string, number>,
  *   perDay: { date: string, count: number }[], repos: string[] }>} days are UTC "YYYY-MM-DD"; days with no
  *   reviews are absent (the service fills them in)
  */
-export async function getReviewStats({ since }) {
+export async function getReviewStats({ since, scope }) {
   const [result] = await Review.aggregate([
-    { $match: { status: { $ne: 'in_progress' } } },
+    { $match: { status: { $ne: 'in_progress' }, ...scopeFilter(scope) } },
     {
       $facet: {
         reviews: [{ $count: 'n' }],

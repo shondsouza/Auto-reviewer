@@ -18,6 +18,8 @@ describe('POST /webhooks/github', () => {
     expect(onReviewJob).toHaveBeenCalledWith({
       deliveryId: 'abc',
       installationId: 987654,
+      repoId: 1296269,
+      repoPrivate: false,
       owner: 'octocat',
       repo: 'hello-world',
       prNumber: 42,
@@ -26,6 +28,24 @@ describe('POST /webhooks/github', () => {
       author: 'octocat',
       headSha: '9fceb02d0ae598e95dc970b74767f19372d61af8',
     });
+  });
+
+  it('puts the repository id and privacy flag on the job (access control is by id)', async () => {
+    const payload = loadFixture('pull_request.opened');
+    payload.repository.id = 4242;
+    payload.repository.private = true;
+    await postWebhook(app, payload, { delivery: 'priv-1' });
+    expect(onReviewJob).toHaveBeenCalledWith(
+      expect.objectContaining({ repoId: 4242, repoPrivate: true }),
+    );
+  });
+
+  it('rejects a pull_request payload without a repository id', async () => {
+    const payload = loadFixture('pull_request.opened');
+    delete payload.repository.id;
+    const res = await postWebhook(app, payload, { delivery: 'no-id' });
+    expect(res.status).toBe(400);
+    expect(onReviewJob).not.toHaveBeenCalled();
   });
 
   it.each(['synchronize', 'reopened'])('accepts the %s action', async (action) => {

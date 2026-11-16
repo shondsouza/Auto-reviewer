@@ -21,6 +21,8 @@ export async function seedReview(over = {}) {
   counter += 1;
   const doc = await Review.create({
     installationId: 987654,
+    repoId: 1296269,
+    repoPrivate: false,
     repoFullName: 'octocat/hello-world',
     owner: 'octocat',
     repo: 'hello-world',

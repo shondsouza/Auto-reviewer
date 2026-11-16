@@ -2,4 +2,5 @@
 export { listRecentDeliveries, redeliver } from './deliveries.js';
 export { getPullRequestFiles } from './files.js';
 export { parsePatch } from './patch.js';
+export { getRepository } from './repository.js';
 export { postReview } from './review.js';

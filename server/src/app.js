@@ -1,7 +1,10 @@
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
+import { authEnabled as envAuthEnabled, env } from './config/env.js';
+import { createAccessMiddleware } from './routes/access.js';
 import { createApiRouter } from './routes/api.js';
+import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
 import { errorBody, errorHandler, notFound } from './routes/middleware.js';
 import { enqueueReview } from './services/enqueueReview.js';
@@ -13,7 +16,8 @@ const API_WINDOW_MS = 15 * 60 * 1000;
 /**
  * Build the Express app. Does not listen, so tests can drive it with Supertest.
  * @param {{ onReviewJob?: (job: import('./services/enqueueReview.js').ReviewJob) => void,
- *           isDbConnected?: () => boolean, apiRateLimit?: number }} [deps]
+ *           isDbConnected?: () => boolean, apiRateLimit?: number, demoRepos?: string[],
+ *           authEnabled?: boolean }} [deps]
  *   injectable so tests can observe jobs without running the pipeline or needing a database
  * @returns {import('express').Express}
  */
@@ -21,11 +25,14 @@ export function createApp({
   onReviewJob = enqueueReview,
   isDbConnected = storeIsDbConnected,
   apiRateLimit = 300,
+  demoRepos = env.PUBLIC_DEMO_REPOS,
+  authEnabled = envAuthEnabled,
 } = {}) {
   const app = express();
-  // Render puts exactly one proxy in front of the app; trusting it gives the rate limiter the
-  // real client IP. (Trusting more hops would let clients spoof X-Forwarded-For.)
-  app.set('trust proxy', 1);
+  // Render puts one proxy in front of the app; trusting exactly that many gives the rate limiter the
+  // real client IP. (Trusting more hops than exist would let clients spoof X-Forwarded-For.)
+  // Behind the dashboard host's proxy there may be two; TRUST_PROXY_HOPS is set after checking.
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
   // Security headers. This server only returns JSON, so the strictest content policy is fine.
   app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'none'"] } } }));
@@ -34,19 +41,36 @@ export function createApp({
   // No IP rate limit on the webhook: every request must carry a valid HMAC signature, and
   // GitHub delivers from shared addresses.
   app.use(createWebhookRouter({ onReviewJob }));
+  const tooMany = (_req, res) =>
+    res.status(429).json(errorBody('RATE_LIMITED', 'Too many requests, please try again later'));
+  // Login endpoints call GitHub, so they get their own small limit per address.
+  app.use(
+    '/auth',
+    rateLimit({
+      windowMs: API_WINDOW_MS,
+      limit: 60,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      handler: tooMany,
+    }),
+    createAuthRouter({ authEnabled }),
+  );
   app.use(
     '/api',
+    createAccessMiddleware({ demoRepos, authEnabled }),
     rateLimit({
       windowMs: API_WINDOW_MS,
       limit: apiRateLimit,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
-      handler: (_req, res) =>
-        res
-          .status(429)
-          .json(errorBody('RATE_LIMITED', 'Too many requests, please try again later')),
+      // Signed-in users have their own bucket; everyone else is counted by address.
+      keyGenerator: (req, res) => {
+        const key = res.locals.access?.rateKey ?? `ip:${req.ip}`;
+        return key.startsWith('ip:') ? ipKeyGenerator(key.slice(3)) : key;
+      },
+      handler: tooMany,
     }),
-    createApiRouter(),
+    createApiRouter({ authEnabled }),
   );
 
   app.use(notFound);

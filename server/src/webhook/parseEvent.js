@@ -5,7 +5,12 @@ const pullRequestPayload = z.object({
   action: z.string(),
   number: z.number().int().positive(),
   installation: z.object({ id: z.number().int().positive() }),
-  repository: z.object({ name: z.string().min(1), owner: z.object({ login: z.string().min(1) }) }),
+  repository: z.object({
+    id: z.number().int().positive(),
+    name: z.string().min(1),
+    private: z.boolean().optional(),
+    owner: z.object({ login: z.string().min(1) }),
+  }),
   pull_request: z.object({
     title: z.string(),
     html_url: z.url(),
@@ -38,6 +43,8 @@ export function parseEvent(eventName, deliveryId, payload) {
     job: {
       deliveryId,
       installationId: p.installation.id,
+      repoId: p.repository.id,
+      repoPrivate: p.repository.private ?? false,
       owner: p.repository.owner.login,
       repo: p.repository.name,
       prNumber: p.number,

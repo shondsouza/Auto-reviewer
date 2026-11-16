@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { drainReviewQueue } from './services/enqueueReview.js';
+import { backfillRepoIds } from './services/backfillRepoIds.js';
 import { recoverMissedDeliveries } from './services/recoverDeliveries.js';
 import { connectDb, disconnectDb } from './store/index.js';
 
@@ -31,6 +32,8 @@ const server = createApp().listen(env.PORT, () => {
   logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'AutoReviewer server listening');
   // Only in production: locally, smee delivers reliably and redelivering would surprise you.
   if (env.NODE_ENV === 'production') void recoverMissedDeliveries();
+  // Reviews saved before login existed have no repository id, so nobody can see them until this runs.
+  void backfillRepoIds();
 });
 
 let shuttingDown = false;

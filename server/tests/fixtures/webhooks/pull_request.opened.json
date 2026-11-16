@@ -1,13 +1,26 @@
 {
   "action": "opened",
   "number": 42,
-  "installation": { "id": 987654 },
-  "repository": { "name": "hello-world", "owner": { "login": "octocat" } },
+  "installation": {
+    "id": 987654
+  },
+  "repository": {
+    "name": "hello-world",
+    "owner": {
+      "login": "octocat"
+    },
+    "id": 1296269,
+    "private": false
+  },
   "pull_request": {
     "title": "Add user lookup endpoint",
     "html_url": "https://github.com/octocat/hello-world/pull/42",
     "draft": false,
-    "user": { "login": "octocat" },
-    "head": { "sha": "9fceb02d0ae598e95dc970b74767f19372d61af8" }
+    "user": {
+      "login": "octocat"
+    },
+    "head": {
+      "sha": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+    }
   }
 }

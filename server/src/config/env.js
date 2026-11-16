@@ -38,6 +38,26 @@ const schema = z.object({
   REVIEW_TIME_BUDGET_MS: z.coerce.number().int().positive().max(240000).default(240000),
 
   WEBHOOK_PROXY_URL: z.url().optional(),
+
+  // Login (GitHub App user authorization). All three are optional: when any is missing,
+  // login is switched off and the API serves the public demo repositories only. That way a
+  // deploy that lands before the secrets are set cannot crash the server.
+  GITHUB_CLIENT_ID: z.string().min(1).optional(),
+  GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+  SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+  // Repositories (owner/name, comma-separated) whose reviews logged-out visitors may see.
+  PUBLIC_DEMO_REPOS: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  // How many proxies sit in front of this server. 1 = Render only. Behind the Vercel proxy
+  // it may need to be 2 so the rate limiter sees the visitor, not Vercel (verify before changing).
+  TRUST_PROXY_HOPS: positiveInt(1),
 });
 
 /**
@@ -64,3 +84,8 @@ export function parseEnv(source) {
 
 /** Config for this process. Importing this module fails fast if the environment is invalid. */
 export const env = parseEnv(process.env);
+
+/** True when login can work: the GitHub App's OAuth credentials and a session secret are all set. */
+export const authEnabled = Boolean(
+  env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && env.SESSION_SECRET,
+);

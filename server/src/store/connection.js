@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Review } from './reviewModel.js';
+import { Session } from './sessionModel.js';
 
 /**
  * Connect to MongoDB and make sure the indexes exist before returning, because the
@@ -10,6 +11,7 @@ import { Review } from './reviewModel.js';
 export async function connectDb(uri) {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000, socketTimeoutMS: 30_000 });
   await Review.init();
+  await Session.init();
 }
 
 /** @returns {Promise<void>} */

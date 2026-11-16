@@ -54,3 +54,38 @@ describe('parseEnv', () => {
     expect(Object.isFrozen(parseEnv(valid))).toBe(true);
   });
 });
+
+describe('login settings', () => {
+  it('are optional: a deploy without them must still start (login is just off)', () => {
+    const env = parseEnv(valid);
+    expect(env.GITHUB_CLIENT_ID).toBeUndefined();
+    expect(env.GITHUB_CLIENT_SECRET).toBeUndefined();
+    expect(env.SESSION_SECRET).toBeUndefined();
+    expect(env.PUBLIC_DEMO_REPOS).toEqual([]);
+    expect(env.TRUST_PROXY_HOPS).toBe(1);
+  });
+
+  it('requires a session secret of at least 32 characters when one is given', () => {
+    expect(() => parseEnv({ ...valid, SESSION_SECRET: 'too-short' })).toThrow(/SESSION_SECRET/);
+    expect(parseEnv({ ...valid, SESSION_SECRET: 'x'.repeat(32) }).SESSION_SECRET).toHaveLength(32);
+  });
+
+  it('never prints the session secret or client secret in an error', () => {
+    expect(() => parseEnv({ ...valid, SESSION_SECRET: 'short-secret-value', PORT: 'x' })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining('short-secret-value') }),
+    );
+  });
+
+  it('splits the demo repositories on commas and trims blanks', () => {
+    expect(parseEnv({ ...valid, PUBLIC_DEMO_REPOS: ' a/b , c/d ,, ' }).PUBLIC_DEMO_REPOS).toEqual([
+      'a/b',
+      'c/d',
+    ]);
+    expect(parseEnv({ ...valid, PUBLIC_DEMO_REPOS: '' }).PUBLIC_DEMO_REPOS).toEqual([]);
+  });
+
+  it('bounds the proxy hop count to a positive integer', () => {
+    expect(parseEnv({ ...valid, TRUST_PROXY_HOPS: '2' }).TRUST_PROXY_HOPS).toBe(2);
+    expect(() => parseEnv({ ...valid, TRUST_PROXY_HOPS: '0' })).toThrow(/TRUST_PROXY_HOPS/);
+  });
+});

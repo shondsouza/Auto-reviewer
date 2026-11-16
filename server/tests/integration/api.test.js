@@ -8,7 +8,11 @@ let db;
 let app;
 beforeAll(async () => {
   db = await startTestDb();
-  app = createApp({ isDbConnected: () => true });
+  // Logged-out visitors read the public demo repositories; these tests seed reviews in two of them.
+  app = createApp({
+    isDbConnected: () => true,
+    demoRepos: ['octocat/hello-world', 'octocat/spoon-knife'],
+  });
 });
 afterAll(async () => {
   await db.stop();
@@ -55,6 +59,7 @@ describe('GET /api/reviews', () => {
       filesSkippedCount: 0,
       severityCounts: { critical: 1, warning: 2, info: 0 },
       createdAt: expect.any(String),
+      demo: true,
     });
     // The list never ships comment text or internal ids.
     expect(JSON.stringify(res.body)).not.toMatch(/issue|installationId|secret-delivery/);

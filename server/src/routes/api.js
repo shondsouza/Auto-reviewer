@@ -2,7 +2,7 @@ import cors from 'cors';
 import { Router } from 'express';
 import { z } from 'zod';
 import { SEVERITIES } from '../config/constants.js';
-import { env } from '../config/env.js';
+import { authEnabled as envAuthEnabled, env } from '../config/env.js';
 import { getReview, getStats, listReviews } from '../services/dashboard.js';
 import { errorBody, validateParams, validateQuery } from './middleware.js';
 
@@ -25,7 +25,7 @@ const idParams = z.object({
  * Read-only. CORS allows only the dashboard's origin.
  * @returns {import('express').Router}
  */
-export function createApiRouter() {
+export function createApiRouter({ authEnabled = envAuthEnabled } = {}) {
   const router = Router();
   // Echo the origin back only when it is the dashboard's. (A fixed `origin` string would be
   // sent to every caller; browsers would still block it, but the header should not lie.)
@@ -38,18 +38,35 @@ export function createApiRouter() {
     }),
   );
 
+  // Who is asking was decided by the access middleware (res.locals.access); every read below
+  // is limited to what that person may see.
+  router.get('/me', (_req, res) => {
+    const { user, repoIds, truncated, degraded, demoRepos } = res.locals.access;
+    res.json({
+      data: {
+        authEnabled,
+        user,
+        repoCount: repoIds.length,
+        accessTruncated: truncated,
+        accessDegraded: degraded,
+        demoRepos,
+      },
+    });
+  });
+
   router.get('/reviews', validateQuery(listQuery), async (_req, res) => {
-    res.json(await listReviews(res.locals.query));
+    res.json(await listReviews(res.locals.query, res.locals.access));
   });
 
   router.get('/reviews/:id', validateParams(idParams), async (_req, res) => {
-    const review = await getReview(res.locals.params.id);
+    // A review outside the caller's scope is reported exactly like a missing one.
+    const review = await getReview(res.locals.params.id, res.locals.access);
     if (!review) return res.status(404).json(errorBody('NOT_FOUND', 'Review not found'));
     return res.json({ data: review });
   });
 
   router.get('/stats', async (_req, res) => {
-    res.json({ data: await getStats() });
+    res.json({ data: await getStats(res.locals.access) });
   });
 
   return router;

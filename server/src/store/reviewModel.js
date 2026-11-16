@@ -24,6 +24,11 @@ const commentSchema = new Schema(
 const reviewSchema = new Schema(
   {
     installationId: { type: Number, required: true },
+    // GitHub's numeric repository id. Access control uses it (names can be renamed or reused).
+    // Absent only on reviews stored before login existed; those are backfilled at start-up and
+    // are visible to nobody (except as demo data) until then.
+    repoId: Number,
+    repoPrivate: Boolean,
     repoFullName: { type: String, required: true },
     owner: { type: String, required: true },
     repo: { type: String, required: true },
@@ -63,6 +68,7 @@ reviewSchema.index({ repoFullName: 1, prNumber: 1, headSha: 1 }, { unique: true 
 // Dashboard queries: newest first, filtered by repo, filtered by severity.
 reviewSchema.index({ createdAt: -1 });
 reviewSchema.index({ repoFullName: 1, createdAt: -1 });
+reviewSchema.index({ repoId: 1, createdAt: -1 });
 reviewSchema.index({ 'comments.severity': 1, createdAt: -1 });
 
 export const Review = mongoose.model('Review', reviewSchema);

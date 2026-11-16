@@ -1,12 +1,25 @@
 import { CATEGORIES, SEVERITIES } from '../config/constants.js';
 import { findReviewById, findReviews, getReviewStats } from '../store/index.js';
 
+/**
+ * @typedef {Object} Access who is asking and what they may see.
+ * @property {number[]} repoIds repositories the signed-in user can access (empty when logged out)
+ * @property {string[]} demoRepos public demo repositories everyone may see
+ */
+
 const DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const zeroed = (keys, counts) => Object.fromEntries(keys.map((k) => [k, counts[k] ?? 0]));
 
-function toListItem(r) {
+/** True when the viewer sees this review only because its repository is a public demo. */
+const isDemo = (r, access) =>
+  access.demoRepos.includes(r.repoFullName) && !access.repoIds.includes(r.repoId);
+
+/** @returns {import('../store/index.js').AccessScope} */
+const scopeOf = (access) => ({ repoIds: access.repoIds, repoNames: access.demoRepos });
+
+function toListItem(r, access) {
   const severityCounts = zeroed(SEVERITIES, {});
   for (const c of r.comments ?? []) severityCounts[c.severity] += 1;
   return {
@@ -24,18 +37,20 @@ function toListItem(r) {
     filesSkippedCount: r.filesSkipped?.length ?? 0,
     severityCounts,
     createdAt: r.createdAt,
+    demo: isDemo(r, access),
   };
 }
 
 /**
  * One page of reviews for the dashboard table.
  * @param {{ page: number, limit: number, repo?: string, severity?: string }} query already validated
+ * @param {Access} access who is asking (see routes/access.js)
  * @returns {Promise<{ data: object[], pagination: { page: number, limit: number, total: number, totalPages: number } }>}
  */
-export async function listReviews(query) {
-  const { items, total } = await findReviews(query);
+export async function listReviews(query, access) {
+  const { items, total } = await findReviews({ ...query, scope: scopeOf(access) });
   return {
-    data: items.map(toListItem),
+    data: items.map((r) => toListItem(r, access)),
     pagination: {
       page: query.page,
       limit: query.limit,
@@ -49,10 +64,11 @@ export async function listReviews(query) {
  * One review with everything shown on the detail page. Internal fields
  * (installation id, webhook delivery id) are deliberately left out.
  * @param {string} id
- * @returns {Promise<object|null>} null when no such review exists
+ * @param {Access} access who is asking
+ * @returns {Promise<object|null>} null when no such review exists or the viewer may not see it
  */
-export async function getReview(id) {
-  const r = await findReviewById(id);
+export async function getReview(id, access) {
+  const r = await findReviewById(id, scopeOf(access));
   if (!r) return null;
   return {
     id: r.id,
@@ -73,6 +89,7 @@ export async function getReview(id) {
     error: r.error ?? null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
+    demo: isDemo(r, access),
   };
 }
 
@@ -86,12 +103,16 @@ function lastDays(now) {
 
 /**
  * Totals, issue breakdowns and a zero-filled 30-day series for the dashboard.
+ * @param {Access} access who is asking
  * @param {Date} [now] injectable for tests
  * @returns {Promise<object>}
  */
-export async function getStats(now = new Date()) {
+export async function getStats(access, now = new Date()) {
   const days = lastDays(now);
-  const stats = await getReviewStats({ since: new Date(`${days[0]}T00:00:00.000Z`) });
+  const stats = await getReviewStats({
+    since: new Date(`${days[0]}T00:00:00.000Z`),
+    scope: scopeOf(access),
+  });
   const perDay = new Map(stats.perDay.map((d) => [d.date, d.count]));
   const bySeverity = zeroed(SEVERITIES, stats.bySeverity);
   return {
