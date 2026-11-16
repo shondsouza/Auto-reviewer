@@ -79,7 +79,7 @@ These steps need your accounts, so they are yours to do.
 
 ## Deploy
 
-**Backend on Render.** New → Blueprint, choose this repository; [render.yaml](render.yaml) describes the service. Enter the secrets it asks for (`sync: false` ones). Set `CLIENT_ORIGIN` to your Vercel URL, with no trailing path. Afterwards, change the GitHub App's webhook URL to the Render URL.
+**Backend on Render.** New → Blueprint, choose this repository; [render.yaml](render.yaml) describes the service. Enter the secrets it asks for (`sync: false` ones; [render.env.example](render.env.example) lists them all with placeholders). Set `CLIENT_ORIGIN` to your Vercel URL, with no trailing path. Afterwards, change the GitHub App's webhook URL to the Render URL.
 
 **Frontend on Vercel.** New Project → import the repository, set the **Root Directory** to `client`, and add the environment variable `VITE_API_URL` = your Render URL. [client/vercel.json](client/vercel.json) makes deep links such as `/reviews/<id>` work.
 
