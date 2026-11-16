@@ -402,7 +402,15 @@ export function filterFiles(files, options) {}
 export function rankComments(comments, limit) {}
 ```
 
-Internal pieces:
+Internal pieces (as built in Phase 4):
+
+- `createReviewer({ providers, maxCommentsPerFile, queueOptions })` builds `reviewDiff`. It exists so tests can inject providers and fast queue settings; the exported `reviewDiff` is the same thing wired to the env config.
+- Each provider has its **own queue** (its own spacing and retries), so Groq's limits never delay a Gemini call.
+- Providers throw a `ProviderError` (`status`, `retryable`, `retryAfterMs`). Its `message` never contains SDK text, which can echo parts of API keys; the raw text is logged only.
+- `parseOutput.js` (JSON + Zod, tolerates a code fence) and `normalize.js` (line validation, de-duplication, `@mention` defusing, length caps, per-file limit) sit between the provider and the result.
+- If a provider says "retry in more than 30 s" (daily quota gone) the reviewer falls back immediately instead of sleeping.
+- Invalid output twice does **not** fall back to the other provider: that would cost two more requests of scarce quota for a file the model already struggled with. The file is recorded as failed (`invalid_output`).
+- The wire JSON Schema is deliberately plain: `suggestion` is a string (`""` = none) rather than optional/nullable, and numeric/length bounds are stripped, because provider structured-output modes accept only a subset of JSON Schema.
 
 ```js
 // prompt.js
@@ -724,7 +732,7 @@ All variables are validated by Zod at startup. A missing or invalid variable sto
 
 | Risk | Handling |
 | --- | --- |
-| **Groq free-tier rate limits** — verified on Groq's docs: 30 requests/min, 8,000 tokens/min, 1,000 requests/day, 200,000 tokens/day for `openai/gpt-oss-120b`. Tokens/min is the tight one: a 6,000-character diff plus prompt and output is roughly 2,500 tokens, so about 3 files per minute. | One file per request. Diff capped at `MAX_DIFF_CHARS`. At most `MAX_FILES_PER_PR` files per PR. One PR at a time, one LLM request at a time, spaced `LLM_MIN_INTERVAL_MS` apart. On 429 the queue waits for the `retry-after` header (exponential backoff if absent), up to `LLM_MAX_ATTEMPTS`, then falls back to Gemini. Output tokens are capped per request. `gpt-oss-120b` is a reasoning model and reasoning tokens count against the limit, so reasoning effort is set low (to be confirmed against Groq's docs in Phase 4). |
+| **Groq free-tier rate limits** — verified on Groq's docs: 30 requests/min, 8,000 tokens/min, 1,000 requests/day, 200,000 tokens/day for `openai/gpt-oss-120b`. Tokens/min is the tight one: a 6,000-character diff plus prompt and output is roughly 2,500 tokens, so about 3 files per minute. | One file per request. Diff capped at `MAX_DIFF_CHARS`. At most `MAX_FILES_PER_PR` files per PR. One PR at a time, one LLM request at a time, spaced `LLM_MIN_INTERVAL_MS` apart. On 429 the queue waits for the `retry-after` header (exponential backoff if absent), up to `LLM_MAX_ATTEMPTS`, then falls back to Gemini. Output tokens are capped per request. `gpt-oss-120b` is a reasoning model and reasoning tokens count against the limit, so each request sends `reasoning_effort: "low"`, `include_reasoning: false` (both from Groq's reasoning docs) and `max_completion_tokens: 1500`. Both SDKs' own retries are disabled so the queue is the only retry layer. |
 | **Hallucinated line numbers** — GitHub rejects the whole review with 422 if one inline comment points at a line outside the diff. | Prevent: the diff sent to the LLM has every line prefixed with its real new-file line number, so the model copies a number instead of counting. Detect: every returned `line` must be in the file's `addedLines`; others are dropped and logged. Recover: if GitHub still returns 422, `postReview` retries as a summary-only review with the findings listed in the body. |
 | **Invalid LLM output** | Groq is asked for structured output with a JSON Schema generated from the Zod schema (verified: `gpt-oss-120b` supports strict `json_schema`). The response is still validated with Zod. Invalid → one repair retry with the error message → still invalid → the file is recorded as failed, the review continues. Never crashes. |
 | **Huge PRs** | Pagination when fetching files. Per-file size cap and per-PR file cap, each skip listed in the summary with its reason. Files where GitHub omits the patch (binary or very large) are skipped as `no_patch`. |

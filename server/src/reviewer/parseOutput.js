@@ -1,0 +1,29 @@
+import { llmOutputSchema } from './prompt.js';
+
+/**
+ * Parse and validate raw model text. Tolerates a Markdown code fence around the JSON,
+ * which models add even when told not to.
+ * @param {string} raw
+ * @returns {{ ok: true, comments: z.infer<typeof llmOutputSchema>['comments'] } | { ok: false, problem: string }}
+ */
+export function parseLlmOutput(raw) {
+  const text = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch (err) {
+    return { ok: false, problem: `not valid JSON (${err.message})` };
+  }
+  const result = llmOutputSchema.safeParse(json);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`);
+    return {
+      ok: false,
+      problem: `JSON does not match the schema: ${issues.slice(0, 5).join('; ')}`,
+    };
+  }
+  return { ok: true, comments: result.data.comments };
+}

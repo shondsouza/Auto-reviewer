@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { normalizeComments } from '../../src/reviewer/normalize.js';
+
+const ctx = { path: 'src/a.js', addedLines: [2, 3, 10], limit: 3 };
+const raw = (over = {}) => ({
+  line: 2,
+  severity: 'warning',
+  category: 'bug',
+  message: 'Problem.',
+  suggestion: '',
+  ...over,
+});
+
+describe('normalizeComments', () => {
+  it('attaches the path and keeps comments on added lines', () => {
+    const { comments, dropped } = normalizeComments([raw({ line: 3 })], ctx);
+    expect(comments).toEqual([
+      { path: 'src/a.js', line: 3, severity: 'warning', category: 'bug', message: 'Problem.' },
+    ]);
+    expect(dropped).toBe(0);
+  });
+
+  it('drops hallucinated lines: outside the diff, context lines, zero and negative', () => {
+    // 1 is a context line in the file, 99 does not exist
+    const { comments, dropped } = normalizeComments(
+      [raw({ line: 1 }), raw({ line: 99 }), raw({ line: 0 }), raw({ line: -4 }), raw({ line: 2 })],
+      ctx,
+    );
+    expect(comments.map((c) => c.line)).toEqual([2]);
+    expect(dropped).toBe(4);
+  });
+
+  it('turns an empty suggestion into no suggestion, and keeps a real one', () => {
+    const { comments } = normalizeComments(
+      [raw({ line: 2, suggestion: '  ' }), raw({ line: 3, suggestion: 'use await' })],
+      ctx,
+    );
+    expect(comments[0]).not.toHaveProperty('suggestion');
+    expect(comments[1].suggestion).toBe('use await');
+  });
+
+  it('defuses @mentions so the bot cannot ping people', () => {
+    const { comments } = normalizeComments(
+      [raw({ message: 'Ask @octocat and @org/team-x', suggestion: 'cc @bob' })],
+      ctx,
+    );
+    expect(comments[0].message).not.toMatch(/@octocat|@org/);
+    expect(comments[0].message.replaceAll('​', '')).toBe('Ask @octocat and @org/team-x');
+    expect(comments[0].suggestion).not.toContain('@bob');
+  });
+
+  it('does not touch an @ that is not a mention', () => {
+    const { comments } = normalizeComments([raw({ message: 'Use a @ symbol alone: @' })], ctx);
+    expect(comments[0].message).toBe('Use a @ symbol alone: @');
+  });
+
+  it('truncates very long messages', () => {
+    const { comments } = normalizeComments([raw({ message: 'x'.repeat(5000) })], ctx);
+    expect(comments[0].message).toHaveLength(600);
+    expect(comments[0].message.endsWith('…')).toBe(true);
+  });
+
+  it('drops empty messages and exact duplicates', () => {
+    const { comments } = normalizeComments([raw({ message: '   ' }), raw(), raw()], ctx);
+    expect(comments).toHaveLength(1);
+  });
+
+  it('keeps the most severe comments up to the limit', () => {
+    const input = [
+      raw({ line: 2, severity: 'info', message: 'a' }),
+      raw({ line: 3, severity: 'critical', message: 'b' }),
+      raw({ line: 10, severity: 'warning', message: 'c' }),
+      raw({ line: 2, severity: 'warning', message: 'd' }),
+    ];
+    const { comments } = normalizeComments(input, { ...ctx, limit: 2 });
+    expect(comments.map((c) => c.message)).toEqual(['b', 'c']);
+  });
+});

@@ -1,0 +1,99 @@
+import { logger } from '../config/logger.js';
+import { createQueue } from '../queue/index.js';
+import { normalizeComments } from './normalize.js';
+import { parseLlmOutput } from './parseOutput.js';
+import { buildMessages, buildRepairMessages } from './prompt.js';
+import { ProviderError } from './providers/errors.js';
+
+// If a provider says "retry in 10 minutes" (daily quota used up), waiting would stall the
+// whole queue: fall back to the next provider instead of sleeping.
+const MAX_RETRY_WAIT_MS = 30_000;
+
+const isRetryable = (err) =>
+  err instanceof ProviderError && err.retryable && (err.retryAfterMs ?? 0) <= MAX_RETRY_WAIT_MS;
+
+/** Both attempts (original and repair) returned output we could not use. */
+class InvalidOutputError extends Error {}
+
+/**
+ * Build a `reviewDiff` function. Each provider gets its own queue, so each respects its
+ * own rate limit (spacing between requests) and retries 429/5xx/timeouts with backoff.
+ * @param {{
+ *   providers: import('./providers/gemini.js').Provider[],   tried in order
+ *   maxCommentsPerFile: number,
+ *   queueOptions?: Partial<Parameters<typeof createQueue>[0]>
+ * }} options
+ * @returns {(fileDiff: import('../github/files.js').FileDiff) => Promise<FileReviewResult>}
+ */
+export function createReviewer({ providers, maxCommentsPerFile, queueOptions = {} }) {
+  const lanes = providers.map((provider) => ({
+    provider,
+    queue: createQueue({ name: provider.name, isRetryable, ...queueOptions }),
+  }));
+
+  /** One provider: ask, validate, and on invalid output ask once more with the problem shown. */
+  async function askProvider({ provider, queue }, messages) {
+    const call = (msgs) => queue.add(() => provider.review(msgs));
+    const first = await call(messages);
+    let parsed = parseLlmOutput(first);
+    if (parsed.ok) return parsed.comments;
+
+    logger.warn(
+      { provider: provider.name, problem: parsed.problem },
+      'invalid LLM output, retrying once',
+    );
+    parsed = parseLlmOutput(await call(buildRepairMessages(messages, first, parsed.problem)));
+    if (parsed.ok) return parsed.comments;
+    throw new InvalidOutputError(parsed.problem);
+  }
+
+  return async function reviewDiff(fileDiff) {
+    const { path, addedLines } = fileDiff;
+    const result = (fields) => ({ path, comments: [], provider: null, error: null, ...fields });
+
+    if (addedLines.length === 0) return result({}); // deletions only: nothing to comment on
+
+    const messages = buildMessages(fileDiff, { maxComments: maxCommentsPerFile });
+    const failures = [];
+
+    for (const lane of lanes) {
+      const name = lane.provider.name;
+      try {
+        const raw = await askProvider(lane, messages);
+        const { comments, dropped } = normalizeComments(raw, {
+          path,
+          addedLines,
+          limit: maxCommentsPerFile,
+        });
+        logger.info({ path, provider: name, comments: comments.length, dropped }, 'file reviewed');
+        return result({ comments, provider: name });
+      } catch (err) {
+        if (err instanceof InvalidOutputError) {
+          // The model answered but badly twice: another provider would likely cost another
+          // two requests of scarce quota, so drop this file's review and move on.
+          logger.error(
+            { path, provider: name, problem: err.message },
+            'dropping file review: invalid LLM output',
+          );
+          return result({ provider: name, error: 'invalid_output' });
+        }
+        failures.push(err.message);
+        logger.warn(
+          { path, provider: name, err: err.message, detail: err.detail },
+          'provider failed',
+        );
+      }
+    }
+
+    logger.error({ path, failures }, 'dropping file review: all providers failed');
+    return result({ error: `all_providers_failed: ${failures.join('; ')}` });
+  };
+}
+
+/**
+ * @typedef {Object} FileReviewResult
+ * @property {string} path
+ * @property {import('./index.js').ReviewComment[]} comments
+ * @property {'groq'|'gemini'|null} provider which LLM served this file
+ * @property {string|null} error set when the file could not be reviewed
+ */
