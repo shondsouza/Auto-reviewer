@@ -16,9 +16,11 @@ import { toProviderError } from './errors.js';
  */
 export function createGeminiProvider({ apiKey, model, timeoutMs }) {
   // attempts: 1 disables the SDK's built-in retries; retries live in queue/.
+  // apiVersion is pinned: the SDK defaults to v1, which rejects system instructions
+  // ("Developer instruction is not enabled for api version v1"). Found by the live smoke test.
   const ai = new GoogleGenAI({
     apiKey,
-    httpOptions: { timeout: timeoutMs, retryOptions: { attempts: 1 } },
+    httpOptions: { timeout: timeoutMs, apiVersion: 'v1beta', retryOptions: { attempts: 1 } },
   });
 
   return {

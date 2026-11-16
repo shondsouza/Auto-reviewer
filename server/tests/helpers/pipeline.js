@@ -6,7 +6,7 @@ import { loadFixture, postWebhook } from './webhook.js';
 export const FILES_PATH = '/repos/octocat/hello-world/pulls/42/files';
 export const REVIEW_PATH = '/repos/octocat/hello-world/pulls/42/reviews';
 export const HEAD_SHA = '9fceb02d0ae598e95dc970b74767f19372d61af8';
-export const GEMINI_PATH = /^\/v1(beta)?\/models\/test-gemini-model:generateContent$/;
+export const GEMINI_PATH = /^\/v1beta\/models\/test-gemini-model:generateContent$/;
 
 /** Mock "list PR files" (single page). */
 export function mockPrFiles(files) {

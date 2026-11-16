@@ -9,8 +9,8 @@ import { FAST_QUEUE, SAMPLE_PATCH, answer, fileDiff } from '../helpers/reviewer.
 const GROQ_HOST = 'https://api.groq.com';
 const GROQ_PATH = '/openai/v1/chat/completions';
 const GEMINI_HOST = 'https://generativelanguage.googleapis.com';
-// The SDK picks the API version (currently v1); the tests should not depend on that choice.
-const GEMINI_PATH = /^\/v1(beta)?\/models\/test-gemini-model:generateContent$/;
+// v1beta is pinned on purpose: v1 rejects system instructions (found by the live smoke test).
+const GEMINI_PATH = /^\/v1beta\/models\/test-gemini-model:generateContent$/;
 
 const groq = () =>
   createGroqProvider({
