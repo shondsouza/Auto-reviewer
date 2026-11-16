@@ -21,6 +21,7 @@
     "node": ">=22.20"
   },
   "dependencies": {
+    "@octokit/webhooks": "^14.2.0",
     "express": "^5.3.0",
     "pino": "^10.4.0",
     "zod": "^4.6.7"

@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+// Only the fields we use: GitHub sends hundreds more and we should not depend on them.
+const pullRequestPayload = z.object({
+  action: z.string(),
+  number: z.number().int().positive(),
+  installation: z.object({ id: z.number().int().positive() }),
+  repository: z.object({ name: z.string().min(1), owner: z.object({ login: z.string().min(1) }) }),
+  pull_request: z.object({
+    title: z.string(),
+    html_url: z.url(),
+    draft: z.boolean().optional(),
+    user: z.object({ login: z.string() }),
+    head: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/i) }),
+  }),
+});
+
+/** PR actions that mean "new code to review". Everything else is ignored. */
+const REVIEWABLE_ACTIONS = new Set(['opened', 'synchronize', 'reopened']);
+
+/**
+ * Decide what to do with a verified webhook event.
+ * @param {string|undefined} eventName value of X-GitHub-Event
+ * @param {string} deliveryId value of X-GitHub-Delivery
+ * @param {unknown} payload parsed JSON body
+ * @returns {{ job: import('../services/enqueueReview.js').ReviewJob } | { ignored: string }}
+ * @throws {z.ZodError} if a reviewable pull_request payload is missing fields we need
+ */
+export function parseEvent(eventName, deliveryId, payload) {
+  if (eventName !== 'pull_request') return { ignored: 'unsupported_event' };
+  // Read the action before full validation so unrelated actions (labeled, closed, ...)
+  // are ignored even if their payload shape differs.
+  const action = payload && typeof payload === 'object' ? payload.action : undefined;
+  if (!REVIEWABLE_ACTIONS.has(action)) return { ignored: 'unsupported_action' };
+
+  const p = pullRequestPayload.parse(payload);
+  return {
+    job: {
+      deliveryId,
+      installationId: p.installation.id,
+      owner: p.repository.owner.login,
+      repo: p.repository.name,
+      prNumber: p.number,
+      prTitle: p.pull_request.title,
+      prUrl: p.pull_request.html_url,
+      author: p.pull_request.user.login,
+      headSha: p.pull_request.head.sha,
+    },
+  };
+}

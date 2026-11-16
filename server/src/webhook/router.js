@@ -1,0 +1,57 @@
+import express, { Router } from 'express';
+import { ZodError } from 'zod';
+import { logger } from '../config/logger.js';
+import { createDeliveryCache } from './deliveryCache.js';
+import { parseEvent } from './parseEvent.js';
+import { verifySignature } from './verifySignature.js';
+
+/**
+ * Express router for POST /webhooks/github.
+ * Order matters: verify signature -> route event -> validate payload -> dedupe -> 202.
+ * Nothing slow happens here; GitHub gives up after 10 seconds.
+ * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => void }} deps
+ * @returns {import('express').Router}
+ */
+export function createWebhookRouter({ onReviewJob }) {
+  const router = Router();
+  const deliveries = createDeliveryCache();
+
+  // express.raw keeps the body as a Buffer: the HMAC is over the exact bytes received.
+  router.post('/webhooks/github', express.raw({ type: '*/*', limit: '5mb' }), async (req, res) => {
+    const deliveryId = req.get('x-github-delivery') ?? 'unknown';
+
+    if (!(await verifySignature(req.body, req.get('x-hub-signature-256')))) {
+      logger.warn({ deliveryId }, 'webhook rejected: invalid signature');
+      return res
+        .status(401)
+        .json({ error: { code: 'UNAUTHORIZED', message: 'Invalid signature' } });
+    }
+
+    let result;
+    try {
+      result = parseEvent(
+        req.get('x-github-event'),
+        deliveryId,
+        JSON.parse(req.body.toString('utf8')),
+      );
+    } catch (err) {
+      if (!(err instanceof SyntaxError || err instanceof ZodError)) throw err;
+      logger.warn({ deliveryId }, 'webhook rejected: invalid payload');
+      return res
+        .status(400)
+        .json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid payload' } });
+    }
+
+    if ('ignored' in result) return res.json({ status: 'ignored', reason: result.ignored });
+    if (deliveries.isDuplicate(deliveryId)) {
+      logger.info({ deliveryId }, 'webhook ignored: duplicate delivery');
+      return res.json({ status: 'ignored', reason: 'duplicate_delivery' });
+    }
+
+    onReviewJob(result.job);
+    logger.info({ deliveryId, repo: result.job.repo, pr: result.job.prNumber }, 'review queued');
+    return res.status(202).json({ status: 'queued' });
+  });
+
+  return router;
+}
