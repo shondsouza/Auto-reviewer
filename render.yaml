@@ -24,6 +24,14 @@ services:
         sync: false
       - key: GITHUB_WEBHOOK_SECRET
         sync: false
+      - key: GITHUB_CLIENT_ID # login; optional, see render.env.example
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: PUBLIC_DEMO_REPOS # owner/name, comma-separated
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL

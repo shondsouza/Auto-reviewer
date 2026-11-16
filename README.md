@@ -46,9 +46,8 @@ Needs Node 22.20 or newer.
 ```bash
 npm run install:all
 cp server/.env.example server/.env     # fill in the values, see "One-time setup"
-cp client/.env.example client/.env
 npm run dev:server    # http://localhost:3000/health
-npm run dev:client    # http://localhost:5173 (the dashboard)
+npm run dev:client    # http://localhost:5173 (the dashboard; it forwards /api and /auth to :3000)
 npm test              # server and client tests
 npm run lint
 ```
@@ -83,13 +82,13 @@ These steps need your accounts, so they are yours to do.
 
 **Backend on Render.** New → Blueprint, choose this repository; [render.yaml](render.yaml) describes the service. Enter the secrets it asks for (`sync: false` ones; [render.env.example](render.env.example) lists them all with placeholders). Set `CLIENT_ORIGIN` to your Vercel URL, with no trailing path. Afterwards, change the GitHub App's webhook URL to the Render URL.
 
-**Frontend on Vercel.** New Project → import the repository, set the **Root Directory** to `client`, and add the environment variable `VITE_API_URL` = your Render URL. [client/vercel.json](client/vercel.json) makes deep links such as `/reviews/<id>` work.
+**Frontend on Vercel.** New Project → import the repository and set the **Root Directory** to `client`. There is no API URL setting: [client/vercel.json](client/vercel.json) forwards `/api/*` and `/auth/*` to the Render service, so the browser only ever talks to the dashboard's own origin and the sign-in cookie is first-party. The same file serves deep links such as `/reviews/<id>` and sets the security headers.
 
 **Check it:**
 
 1. `https://<render-url>/health` returns `{"status":"ok", ...}` with `"db":"connected"`.
 2. Open a PR on a repository the App is installed on and watch it get reviewed.
-3. In the Render logs, look at the `req.ip` of a request and compare it with your own address. The server trusts exactly one proxy (`trust proxy: 1`); if Render puts two in front, every visitor would share one rate-limit bucket.
+3. Check the rate limiter sees visitors, not the proxy: the `RateLimit` response header carries a `pk=` partition key. Request `/api/stats` directly on the Render URL and through the dashboard origin; if the two keys differ, set `TRUST_PROXY_HOPS=2` on Render so each visitor gets their own bucket instead of everyone sharing Vercel's.
 
 ### The free tier sleeps
 
@@ -112,7 +111,7 @@ Optional: point a free uptime pinger at `/health` every 10 minutes to keep the s
 
 ## Known limitations
 
-- **The dashboard is public by design.** It has no login: anyone with the URL can read every stored review. That is acceptable here because the App is installed only on the public demo repository (`pr-sentinel-sandbox`) and the reviews are of deliberately buggy demo code. Do not install it on private repositories. Authentication (GitHub OAuth) is planned for DLC 1.
+- **Sign-in is new and not yet open to everyone.** Signed-in users see only reviews of repositories they can access on GitHub; logged-out visitors see only the public demo repositories (`PUBLIC_DEMO_REPOS`). Until the launch checklist in [docs/LAUNCH_PLAN.md](docs/LAUNCH_PLAN.md) is finished, install the App only on repositories you are happy to have reviewed by free-tier LLMs.
 - **A webhook that arrives while the free Render instance is asleep can time out.** A cold start takes about 30 seconds (measured), longer than GitHub's 10-second webhook timeout. The start-up redelivery (above) recovers such deliveries, so the review arrives late rather than never. In the App's delivery history (13 deliveries, 2026-11-16) none timed out and none needed a redelivery, but that history never included a webhook sent into a sleeping server, so the recovery path is by design, not observed. A free uptime pinger on `/health` avoids the cold start altogether.
 - **A PR with nothing reviewable gets no comment on GitHub.** If every changed file is skipped (lock files, images, build output), the bot stays silent on the PR; the dashboard still records the review with the reason each file was skipped.
 - **The review queue is in memory.** A restart loses queued jobs; a review that was running is picked up again after 10 minutes if the same commit is redelivered. The fix is a durable queue (BullMQ + Redis), which is not free.

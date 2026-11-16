@@ -1,6 +1,6 @@
 # AutoReviewer — Launch plan (safe for 10–30 beta users)
 
-Status: **Phase A, awaiting approval.** Nothing in this plan is built yet.
+Status: **Phase B built and committed locally (not pushed).** Phases C to H are not started.
 
 Goal: today the dashboard shows every stored review to anyone. Before outside users install the App, a user must only ever see reviews for repositories they can access on GitHub, their data must be deletable, and one user must not be able to exhaust the free LLM quota for everyone.
 
@@ -234,3 +234,27 @@ In order; the exact values and screens come with each phase.
 ## 15. Rollout order
 
 Phases B to H are committed locally one at a time, each with all tests, lint, Prettier and build clean. Nothing is pushed until you say so. Because B changes how the client reaches the API, I recommend pushing B on its own first and verifying production before the rest.
+
+## Phase B — as built
+
+Built as planned (per-repository isolation, opaque hashed sessions in MongoDB, Vercel rewrites, demo mode), with these differences and additions:
+
+- **CORS kept, read-only, without credentials.** The plan said the API would stop granting any cross-origin access. It still allows `GET` from `CLIENT_ORIGIN` and nothing else, and never allows credentials, so a cross-origin page can never carry the session cookie and sees demo data only. It costs nothing and keeps the old behaviour as defence in depth.
+- **`TRUST_PROXY_HOPS`** (default 1) was added so the number of proxies in front of the server is a setting, not code. Signed-in users are rate limited per user, visitors per address. Whether it must be 2 behind the Vercel proxy is checked after deploy (README, "Check it"); until then, all visitors may share one bucket of 300 requests per 15 minutes.
+- **`/api/me`** also returns `repoCount`, used to prompt a signed-in user with no repositories to install the App.
+- **Session cookie name** is `__Host-session` in production (the browser enforces Secure, `Path=/` and no `Domain`) and `session` locally.
+- **Start-up backfill** (`services/backfillRepoIds.js`) runs on every start and does one GitHub lookup per repository that has old reviews without a `repoId`. Reviews it cannot resolve stay invisible. It runs against whatever database the server starts with, so the first deploy migrates the 5 existing reviews.
+- **Login code lives in** `server/src/auth/` (crypto, cookies, GitHub OAuth calls, sessions), `routes/auth.js` and `routes/access.js`. The OAuth calls use plain `fetch` so they can be tested with `nock`; the layering rule that only `github/` uses Octokit still holds.
+- **Dashboard:** "Sign in with GitHub", an account menu with sign out, a "Demo data" banner, an install prompt, a Demo label on demo rows, notices for a failed or cancelled login and for GitHub being unreachable.
+- **`VITE_API_URL` is gone.** The client calls its own origin. `VITE_INSTALL_URL` optionally overrides the install link.
+
+Checked in a browser against a throwaway in-memory database (not production): logged-out, signed in with repositories (never sees another user's repository), signed in with none (install prompt), and sign out.
+
+### Phase B: your manual steps (in this order)
+
+1. Set `PUBLIC_DEMO_REPOS=shondsouza/pr-sentinel-sandbox` on Render **before** the push.
+2. GitHub App → General: add the callback URL `https://pr-sentinel-mu.vercel.app/auth/callback`; copy the Client ID; generate a client secret. (Optional for local testing: also add `http://localhost:5173/auth/callback`.)
+3. Render: add `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `SESSION_SECRET` (generate it yourself, e.g. `openssl rand -base64 48`, and paste it; do not send it to me).
+4. Push. Vercel and Render both redeploy; the first Render start backfills the existing reviews.
+5. Remove `VITE_API_URL` from the Vercel project (it is no longer read).
+6. Check the rate-limit key as described in the README and set `TRUST_PROXY_HOPS=2` on Render if the keys differ.
