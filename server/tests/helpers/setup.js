@@ -1,6 +1,15 @@
+import { generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import nock from 'nock';
 import { afterEach, beforeAll } from 'vitest';
+
+// The GitHub App signs a real JWT, so tests need a syntactically valid key. This one is
+// generated fresh in memory and is worthless: it is not registered with any GitHub App.
+const { privateKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+});
 
 // Fake, non-secret values so modules that import config/env.js work in tests.
 Object.assign(process.env, {
@@ -9,7 +18,7 @@ Object.assign(process.env, {
   CLIENT_ORIGIN: 'http://localhost:5173',
   MONGODB_URI: 'mongodb://localhost:27017/test',
   GITHUB_APP_ID: '12345',
-  GITHUB_PRIVATE_KEY: 'test-private-key',
+  GITHUB_PRIVATE_KEY: privateKey,
   GITHUB_WEBHOOK_SECRET: 'test-webhook-secret',
   GROQ_API_KEY: 'test-groq-key',
   GROQ_MODEL: 'test-groq-model',
