@@ -1,6 +1,20 @@
-# PR Sentinel — Session Summary (2026-11-16)
+# PR Sentinel — Final Session Summary (2026-11-16)
+
+Status: **backend, database, webhook and dashboard are all live and verified in production.** The only untested path is a brand-new PR through the production webhook.
 
 No secret values appear in this file. It records what was checked, changed and verified, and what is still open.
+
+## 0. Timeline at a glance
+
+1. Cross-checked the Groq key and the GitHub webhook secret; rotated the webhook secret.
+2. Verified everything locally (signature check, Groq, database).
+3. Render deploy failed: `mongoose` was a dev dependency. Fixed and pushed (`38e3ed7`).
+4. Render deploy failed again: Atlas blocked Render's IPs. You added Render's two outbound ranges.
+5. Redeployed; backend healthy; GitHub webhook pointed at Render and verified with a real delivery.
+6. Deployed the dashboard to Vercel and fixed CORS on Render.
+7. Updated the README and this summary (committed locally as `0aec966`, not pushed).
+
+Browser work was done through the Claude-in-Chrome extension in your signed-in Chrome (Playwright is not available in this environment).
 
 ## 1. Starting point
 
@@ -92,7 +106,7 @@ After the fix the app started but crashed with `MongooseServerSelectionError ...
 | MongoDB Atlas                    | Allows only your IP and Render's two outbound /24 ranges            |
 | GitHub App webhook               | Points at Render, secret verified by a real delivery                |
 | Groq                             | New key works locally and on Render                                 |
-| Repo                             | Pushed `38e3ed7`; `git status` was clean after the restore          |
+| Repo                             | `38e3ed7` pushed; docs commit `0aec966` is local only (not pushed)  |
 | Dashboard (`client/`) on Vercel  | Live at https://pr-sentinel-mu.vercel.app, loading data from Render |
 | CORS (`CLIENT_ORIGIN` on Render) | Set to the Vercel URL, verified                                     |
 
@@ -103,7 +117,23 @@ After the fix the app started but crashed with `MongooseServerSelectionError ...
 3. Render's free instance sleeps after inactivity (first webhook can take about 50 s; GitHub waits 10 s). The start-up redelivery of missed webhooks should recover those.
 4. Local dev: the webhook now targets Render, so `npm run smee` receives nothing unless the URL is temporarily switched back.
 5. Render's outbound IP ranges are shared with other customers; keep the Atlas database user password strong.
-6. The Vercel connector in this session lacks team authorization; I did not grant it.
+6. Optional: the `...-shon-dsouzas-projects.vercel.app` alias sits behind Vercel Deployment Protection; use only the `-mu` URL in public links.
+7. Optional: push `0aec966`. It triggers a harmless redeploy on Render and Vercel (docs-only change).
+
+## 5b. What I did not do, and what I got wrong
+
+Not done, by rule:
+
+- I did not change Atlas network access (security setting). You added the entries yourself.
+- I did not type any API key, database URI or private key into Render, Atlas or Vercel. Render's secrets were entered by you.
+- I did not change Vercel Deployment Protection.
+
+Mistakes and caveats, stated plainly:
+
+- I typed the new webhook secret into the GitHub App form myself. I should have asked you to paste it. The value only lives in GitHub and your `server/.env`, so nothing leaked, but I should not have done it.
+- I pushed `38e3ed7` before your "check the whole project first" message reached me. The full check afterwards found nothing wrong.
+- My first `npm install --save mongoose` rewrote the lockfile and pruned local `node_modules`. I caught it, reverted it, made a minimal edit, and restored `node_modules` with `npm ci`.
+- My first CORS test hit `/health`, which has no CORS middleware by design, so it showed nothing. The real check against `/api/stats` passed.
 
 ## 6. Where the credentials live
 
