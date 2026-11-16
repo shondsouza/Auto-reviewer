@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useFetch } from '../hooks/useFetch.js';
 import {
   SKIP_LABELS,
@@ -97,7 +98,11 @@ function Detail({ review: r }) {
             )}
             <ul className="space-y-3">
               {r.comments.map((c, i) => (
-                <CommentCard key={`${c.path}:${c.line}:${i}`} comment={c} />
+                <CommentCard
+                  key={`${c.path}:${c.line}:${i}`}
+                  comment={c}
+                  prUrl={isGithubUrl(r.prUrl) ? r.prUrl : null}
+                />
               ))}
             </ul>
           </>
@@ -145,10 +150,20 @@ export default function ReviewDetail() {
   const { id } = useParams();
   const fetcher = useCallback((signal) => fetchReview(id, signal), [id]);
   const { data, error, loading, retry } = useFetch(fetcher);
+  useDocumentTitle(
+    data
+      ? (data.prTitle ?? `Pull request #${data.prNumber}`)
+      : error
+        ? 'Review not found'
+        : 'Loading review',
+  );
 
   return (
     <div className="space-y-4">
-      <Link to="/" className="inline-block text-sm text-ink-2 hover:underline">
+      <Link
+        to="/"
+        className="inline-flex min-h-9 items-center text-sm text-ink-2 hover:underline focus-visible:outline-2 focus-visible:outline-series"
+      >
         ← All reviews
       </Link>
       {error ? (

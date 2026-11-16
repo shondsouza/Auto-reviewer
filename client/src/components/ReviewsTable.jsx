@@ -11,13 +11,13 @@ export default function ReviewsTable({ reviews }) {
         <caption className="sr-only">Reviews, newest first</caption>
         <thead className="text-ink-3">
           <tr className="border-b border-line">
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th scope="col" className="px-2 py-2 font-medium sm:px-3">
               Pull request
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th scope="col" className="px-2 py-2 font-medium sm:px-3">
               Status
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th scope="col" className="px-2 py-2 font-medium sm:px-3">
               Issues
             </th>
             <th scope="col" className="hidden px-3 py-2 font-medium md:table-cell">
@@ -26,7 +26,7 @@ export default function ReviewsTable({ reviews }) {
             <th scope="col" className="hidden px-3 py-2 font-medium lg:table-cell">
               Model
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">
               When
             </th>
           </tr>
@@ -36,21 +36,24 @@ export default function ReviewsTable({ reviews }) {
             const issues = SEVERITIES.filter((s) => r.severityCounts[s] > 0);
             return (
               <tr key={r.id} className="border-b border-line last:border-0 hover:bg-page">
-                <td className="px-3 py-3">
+                <td className="px-2 py-3 sm:px-3">
                   <Link
                     to={`/reviews/${r.id}`}
-                    className="font-medium hover:underline focus-visible:outline-2 focus-visible:outline-series"
+                    className="inline-flex min-h-9 items-center font-medium hover:underline focus-visible:outline-2 focus-visible:outline-series"
                   >
                     {r.prTitle ?? `Pull request #${r.prNumber}`}
                   </Link>
                   <p className="text-xs text-ink-3">
                     {r.repoFullName}#{r.prNumber} · {shortSha(r.headSha)}
                   </p>
+                  <p className="mt-0.5 text-xs text-ink-3 sm:hidden">
+                    <time dateTime={r.createdAt}>{formatDateTime(r.createdAt)}</time>
+                  </p>
                 </td>
-                <td className="px-3 py-3">
+                <td className="px-2 py-3 sm:px-3">
                   <StatusBadge status={r.status} />
                 </td>
-                <td className="px-3 py-3">
+                <td className="px-2 py-3 sm:px-3">
                   {issues.length === 0 ? (
                     <span className="text-ink-3">None</span>
                   ) : (
@@ -69,7 +72,7 @@ export default function ReviewsTable({ reviews }) {
                   {r.providers.length > 0 ? r.providers.join(' + ') : '-'}
                   <span className="text-ink-3"> · {formatDuration(r.durationMs)}</span>
                 </td>
-                <td className="whitespace-nowrap px-3 py-3 text-ink-2">
+                <td className="hidden whitespace-nowrap px-3 py-3 text-ink-2 sm:table-cell">
                   <time dateTime={r.createdAt}>{formatDateTime(r.createdAt)}</time>
                 </td>
               </tr>

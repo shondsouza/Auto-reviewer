@@ -1,21 +1,43 @@
 import { Link, Outlet } from 'react-router-dom';
 
-/** Page frame: header with the app name, centred content, footer. */
+const SOURCE_URL = 'https://github.com/shondsouza/pr-sentinel';
+
+/** Page frame: skip link, header with the app name, centred content, footer. */
 export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="sr-only rounded-md bg-surface px-3 py-2 text-sm font-medium focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus-visible:outline-2 focus-visible:outline-series"
+      >
+        Skip to content
+      </a>
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl items-baseline gap-3 px-4 py-4">
-          <Link
-            to="/"
-            className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-series"
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-baseline gap-3">
+            <Link
+              to="/"
+              className="inline-flex min-h-9 items-center rounded-md text-lg font-semibold focus-visible:outline-2 focus-visible:outline-series"
+            >
+              🛡️ pr-sentinel
+            </Link>
+            <span className="hidden text-sm text-ink-3 sm:inline">AI pull request reviews</span>
+          </div>
+          <a
+            href={SOURCE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-sm text-ink-2 hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
           >
-            🛡️ pr-sentinel
-          </Link>
-          <span className="hidden text-sm text-ink-3 sm:inline">AI pull request reviews</span>
+            Source <span className="sr-only">on GitHub (opens in a new tab)</span>
+          </a>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none"
+      >
         <Outlet />
       </main>
       <footer className="border-t border-line py-4 text-center text-xs text-ink-3">

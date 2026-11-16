@@ -1,7 +1,40 @@
+import { useEffect, useState } from 'react';
+import { diffLineUrl } from '../lib/github.js';
 import SeverityBadge from './SeverityBadge.jsx';
 
+/** `path:line`, linked to that line of the pull request's diff when the PR link is known. */
+function Location({ comment, prUrl }) {
+  const [href, setHref] = useState(null);
+  useEffect(() => {
+    if (!prUrl) return undefined;
+    let cancelled = false;
+    diffLineUrl(prUrl, comment.path, comment.line).then((url) => {
+      if (!cancelled) setHref(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [prUrl, comment.path, comment.line]);
+
+  const text = `${comment.path}:${comment.line}`;
+  if (!prUrl) return <code className="text-xs text-ink-2">{text}</code>;
+  return (
+    <code className="text-xs">
+      <a
+        href={href ?? `${prUrl.replace(/\/$/, '')}/files`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Open this line in the pull request on GitHub"
+        className="break-all text-series underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-series"
+      >
+        {text}
+      </a>
+    </code>
+  );
+}
+
 /** One finding: where it is, how severe, what is wrong and a suggested fix. */
-export default function CommentCard({ comment }) {
+export default function CommentCard({ comment, prUrl = null }) {
   return (
     <li className="rounded-xl border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -9,9 +42,7 @@ export default function CommentCard({ comment }) {
         <span className="rounded-full bg-page px-2 py-0.5 text-xs text-ink-2">
           {comment.category}
         </span>
-        <code className="text-xs text-ink-2">
-          {comment.path}:{comment.line}
-        </code>
+        <Location comment={comment} prUrl={prUrl} />
       </div>
       <p className="mt-2 text-sm">{comment.message}</p>
       {comment.suggestion && (

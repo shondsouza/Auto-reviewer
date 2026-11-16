@@ -37,7 +37,7 @@ export default function ReviewsChart({ data }) {
         <button
           type="button"
           onClick={() => setAsTable((v) => !v)}
-          className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
+          className="rounded-md border border-line min-h-9 px-3 py-1 text-xs text-ink-2 hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
         >
           {asTable ? 'Show chart' : 'Show table'}
         </button>

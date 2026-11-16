@@ -11,6 +11,7 @@ import Pagination from '../components/Pagination.jsx';
 import ReviewsChart from '../components/ReviewsChart.jsx';
 import ReviewsTable from '../components/ReviewsTable.jsx';
 import StatCard from '../components/StatCard.jsx';
+import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useFetch } from '../hooks/useFetch.js';
 import { SEVERITIES } from '../lib/format.js';
 
@@ -27,13 +28,23 @@ const toPage = (value) => (/^[1-9]\d*$/.test(value ?? '') ? Number(value) : 1);
 
 function StatsSection({ stats }) {
   const { totals, bySeverity, byCategory, reviewsPerDay } = stats;
+  const perReview = totals.reviews > 0 ? (totals.comments / totals.reviews).toFixed(1) : null;
   return (
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Reviews" value={totals.reviews} />
-        <StatCard label="Issues found" value={totals.comments} />
-        <StatCard label="Critical issues" value={bySeverity.critical} />
-        <StatCard label="Repositories" value={totals.repos} />
+        <StatCard
+          label="Issues found"
+          value={totals.comments}
+          hint={perReview && `${perReview} per review on average`}
+        />
+        <StatCard
+          label="Critical issues"
+          value={bySeverity.critical}
+          tone={bySeverity.critical > 0 ? 'critical' : undefined}
+          hint={bySeverity.critical > 0 ? 'Worth a look first' : 'Nothing critical so far'}
+        />
+        <StatCard label="Repositories" value={totals.repos} hint="With at least one review" />
       </div>
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -69,7 +80,11 @@ function ReviewsSection({ reviews, filtered, onClear }) {
       <EmptyState
         title="No reviews match these filters"
         action={
-          <button type="button" onClick={onClear} className="text-sm text-series underline">
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex min-h-9 items-center text-sm text-series underline focus-visible:outline-2 focus-visible:outline-series"
+          >
             Clear filters
           </button>
         }
@@ -90,6 +105,7 @@ function ReviewsSection({ reviews, filtered, onClear }) {
 
 /** Home page: headline numbers, charts, and the filterable review history. */
 export default function Dashboard() {
+  useDocumentTitle();
   const [params, setParams] = useSearchParams();
   const page = toPage(params.get('page'));
   const repo = params.get('repo') ?? '';
@@ -125,7 +141,7 @@ export default function Dashboard() {
         <LoadingState label="Loading statistics" />
       )}
 
-      <section aria-label="Reviews" className="rounded-xl border border-line bg-surface p-4">
+      <section aria-label="Reviews" className="rounded-xl border border-line bg-surface p-3 sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-lg font-semibold">Review history</h2>
           <Filters

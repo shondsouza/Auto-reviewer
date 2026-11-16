@@ -1,5 +1,5 @@
 const selectClass =
-  'rounded-md border border-line bg-surface px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-series';
+  'rounded-md border border-line bg-surface min-h-9 px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-series';
 
 /** Repo and severity filters, in one row above the table. */
 export default function Filters({ repos, repo, severity, onChange }) {

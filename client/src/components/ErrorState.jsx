@@ -15,7 +15,7 @@ export default function ErrorState({ error, onRetry }) {
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
+          className="rounded-md border border-line bg-surface min-h-9 px-3 py-1.5 text-sm font-medium hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
         >
           Try again
         </button>

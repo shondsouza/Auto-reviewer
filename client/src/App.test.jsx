@@ -28,4 +28,29 @@ describe('App routing', () => {
     );
     expect(screen.getByRole('link', { name: /pr-sentinel/ })).toHaveAttribute('href', '/');
   });
+
+  it('offers a skip link to the main content and a link to the source', () => {
+    mockApi({ '/api/stats': { data: sampleStats() }, '/api/reviews': samplePage([]) });
+    render(
+      <MemoryRouter initialEntries={['/nowhere']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main');
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+    expect(screen.getByRole('link', { name: /source on github/i })).toHaveAttribute(
+      'href',
+      'https://github.com/shondsouza/pr-sentinel',
+    );
+  });
+
+  it('sets the tab title for the page', () => {
+    mockApi({ '/api/stats': { data: sampleStats() }, '/api/reviews': samplePage([]) });
+    render(
+      <MemoryRouter initialEntries={['/nowhere']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(document.title).toBe('Page not found · pr-sentinel');
+  });
 });
