@@ -1,0 +1,168 @@
+import { useCallback } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { fetchReview } from '../api/reviews.js';
+import CommentCard from '../components/CommentCard.jsx';
+import EmptyState from '../components/EmptyState.jsx';
+import ErrorState from '../components/ErrorState.jsx';
+import LoadingState from '../components/LoadingState.jsx';
+import StatusBadge from '../components/StatusBadge.jsx';
+import { useFetch } from '../hooks/useFetch.js';
+import {
+  SKIP_LABELS,
+  describeFailure,
+  formatDateTime,
+  formatDuration,
+  isGithubUrl,
+  shortSha,
+} from '../lib/format.js';
+
+function Fact({ label, children }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-3">{label}</dt>
+      <dd className="text-sm">{children}</dd>
+    </div>
+  );
+}
+
+function FileList({ title, items, render }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="rounded-xl border border-line bg-surface p-4">
+      <h3 className="text-sm font-medium text-ink-2">
+        {title} ({items.length})
+      </h3>
+      <ul className="mt-2 space-y-1 text-sm">
+        {items.map((item) => (
+          <li key={item.path}>{render(item)}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Detail({ review: r }) {
+  const title = r.prTitle ?? `Pull request #${r.prNumber}`;
+  return (
+    <div className="space-y-6">
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl font-semibold">{title}</h1>
+          <StatusBadge status={r.status} />
+        </div>
+        <p className="text-sm text-ink-2">
+          {r.repoFullName}#{r.prNumber}
+          {r.author && ` · opened by ${r.author}`}
+        </p>
+        {isGithubUrl(r.prUrl) && (
+          <a
+            href={r.prUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block text-sm text-series underline"
+          >
+            View pull request on GitHub
+          </a>
+        )}
+      </header>
+
+      <dl className="grid grid-cols-2 gap-4 rounded-xl border border-line bg-surface p-4 sm:grid-cols-4">
+        <Fact label="Commit">
+          <code>{shortSha(r.headSha)}</code>
+        </Fact>
+        <Fact label="Reviewed with">{r.providers.length > 0 ? r.providers.join(' + ') : '-'}</Fact>
+        <Fact label="Duration">{formatDuration(r.durationMs)}</Fact>
+        <Fact label="When">
+          <time dateTime={r.createdAt}>{formatDateTime(r.createdAt)}</time>
+        </Fact>
+      </dl>
+
+      {r.status === 'failed' && (
+        <p role="alert" className="rounded-xl bg-crit-bg p-4 text-sm text-crit-fg">
+          {describeFailure(r.error)}
+        </p>
+      )}
+
+      <section aria-label="Findings" className="space-y-3">
+        <h2 className="text-lg font-semibold">Findings</h2>
+        {r.comments.length === 0 ? (
+          <p className="text-sm text-ink-2">No significant issues were found.</p>
+        ) : (
+          <>
+            {r.totalFindings > r.comments.length && (
+              <p className="text-sm text-ink-2">
+                Showing the {r.comments.length} most severe of {r.totalFindings} findings.
+              </p>
+            )}
+            <ul className="space-y-3">
+              {r.comments.map((c, i) => (
+                <CommentCard key={`${c.path}:${c.line}:${i}`} comment={c} />
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section aria-label="Files" className="grid gap-3 md:grid-cols-3">
+        <FileList
+          title="Reviewed"
+          items={r.filesReviewed}
+          render={(f) => (
+            <>
+              <code>{f.path}</code>
+              {f.provider && <span className="text-ink-3"> · {f.provider}</span>}
+            </>
+          )}
+        />
+        <FileList
+          title="Skipped"
+          items={r.filesSkipped}
+          render={(f) => (
+            <>
+              <code>{f.path}</code>
+              <span className="text-ink-3"> · {SKIP_LABELS[f.reason] ?? f.reason}</span>
+            </>
+          )}
+        />
+        <FileList
+          title="Could not be reviewed"
+          items={r.filesFailed}
+          render={(f) => (
+            <>
+              <code>{f.path}</code>
+              <span className="text-crit-fg"> · the AI providers failed</span>
+            </>
+          )}
+        />
+      </section>
+    </div>
+  );
+}
+
+/** One review in full: PR link, findings and which files were reviewed or skipped. */
+export default function ReviewDetail() {
+  const { id } = useParams();
+  const fetcher = useCallback((signal) => fetchReview(id, signal), [id]);
+  const { data, error, loading, retry } = useFetch(fetcher);
+
+  return (
+    <div className="space-y-4">
+      <Link to="/" className="inline-block text-sm text-ink-2 hover:underline">
+        ← All reviews
+      </Link>
+      {error ? (
+        error.code === 'NOT_FOUND' || error.code === 'VALIDATION_ERROR' ? (
+          <EmptyState title="Review not found">
+            It may have been removed, or the link is wrong.
+          </EmptyState>
+        ) : (
+          <ErrorState error={error} onRetry={retry} />
+        )
+      ) : data && !loading ? (
+        <Detail review={data} />
+      ) : (
+        <LoadingState label="Loading review" />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,94 @@
+import { vi } from 'vitest';
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+/**
+ * Replace fetch with a fake API. `routes` maps a pathname to a response body, a { status, body }
+ * object, or a function (url) => either of those. Returns the mock so tests can inspect calls.
+ */
+export function mockApi(routes) {
+  const fetchMock = vi.fn(async (input) => {
+    const url = new URL(String(input));
+    const route = routes[url.pathname];
+    if (route === undefined)
+      return json({ error: { code: 'NOT_FOUND', message: 'No such route' } }, 404);
+    const result = typeof route === 'function' ? route(url) : route;
+    if (result instanceof Error) throw result;
+    return result && typeof result === 'object' && 'status' in result
+      ? json(result.body, result.status)
+      : json(result);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+/** Search params of the nth call to a path. */
+export function paramsOf(fetchMock, pathname, n = -1) {
+  const calls = fetchMock.mock.calls
+    .map(([u]) => new URL(String(u)))
+    .filter((u) => u.pathname === pathname);
+  return Object.fromEntries(calls.at(n).searchParams);
+}
+
+export const sampleStats = (over = {}) => ({
+  totals: { reviews: 12, comments: 31, repos: 2 },
+  bySeverity: { critical: 4, warning: 20, info: 7 },
+  byCategory: { bug: 10, security: 4, 'error-handling': 9, logic: 5, performance: 3 },
+  reviewsPerDay: Array.from({ length: 30 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 9, 18 + i)).toISOString().slice(0, 10),
+    count: i % 5 === 0 ? 2 : 0,
+  })),
+  repos: ['octocat/hello-world', 'octocat/spoon-knife'],
+  ...over,
+});
+
+export const sampleReviewItem = (over = {}) => ({
+  id: 'a'.repeat(24),
+  repoFullName: 'octocat/hello-world',
+  prNumber: 42,
+  prTitle: 'Add user lookup endpoint',
+  prUrl: 'https://github.com/octocat/hello-world/pull/42',
+  author: 'octocat',
+  headSha: '9fceb02d0ae598e95dc970b74767f19372d61af8',
+  status: 'completed',
+  providers: ['groq'],
+  durationMs: 8450,
+  filesReviewedCount: 3,
+  filesSkippedCount: 1,
+  severityCounts: { critical: 1, warning: 2, info: 0 },
+  createdAt: '2026-11-16T09:30:00.000Z',
+  ...over,
+});
+
+export const samplePage = (items, over = {}) => ({
+  data: items,
+  pagination: {
+    page: 1,
+    limit: 20,
+    total: items.length,
+    totalPages: items.length ? 1 : 0,
+    ...over,
+  },
+});
+
+export const sampleDetail = (over = {}) => ({
+  ...sampleReviewItem(),
+  filesReviewed: [{ path: 'src/users.js', provider: 'groq' }],
+  filesSkipped: [{ path: 'package-lock.json', reason: 'lock_file' }],
+  filesFailed: [],
+  totalFindings: 1,
+  comments: [
+    {
+      path: 'src/users.js',
+      line: 5,
+      severity: 'critical',
+      category: 'security',
+      message: 'SQL injection.',
+      suggestion: 'Use placeholders.',
+    },
+  ],
+  error: null,
+  updatedAt: '2026-11-16T09:30:08.000Z',
+  ...over,
+});

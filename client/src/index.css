@@ -1,1 +1,84 @@
 @import 'tailwindcss';
+
+/* Colour tokens. Components use roles (bg-surface, text-ink-2, ...), never raw hex, so light and
+   dark swap in one place. Chart colour is the validated default palette (series 1). */
+:root {
+  color-scheme: light;
+  --page: #f4f4f2;
+  --surface: #fcfcfb;
+  --line: #e3e2de;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-3: #6f6e69;
+  --series: #2a78d6;
+  --grid: #e8e7e3;
+
+  --crit-bg: #fdecec;
+  --crit-fg: #a61b1b;
+  --warn-bg: #fff3d4;
+  --warn-fg: #7a4f00;
+  --info-bg: #e6f0fc;
+  --info-fg: #1a55a3;
+  --ok-bg: #e4f5e6;
+  --ok-fg: #14602a;
+  --idle-bg: #ecebe8;
+  --idle-fg: #52514e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111110;
+    --surface: #1a1a19;
+    --line: #2e2d2b;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --ink-3: #98978e;
+    --series: #3987e5;
+    --grid: #2a2927;
+
+    --crit-bg: #3a1c1c;
+    --crit-fg: #ff9b9b;
+    --warn-bg: #382d10;
+    --warn-fg: #f2c14e;
+    --info-bg: #14263d;
+    --info-fg: #8bbaf7;
+    --ok-bg: #12301a;
+    --ok-fg: #7fd994;
+    --idle-bg: #2a2927;
+    --idle-fg: #c3c2b7;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-series: var(--series);
+  --color-crit-bg: var(--crit-bg);
+  --color-crit-fg: var(--crit-fg);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-fg: var(--warn-fg);
+  --color-info-bg: var(--info-bg);
+  --color-info-fg: var(--info-fg);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-fg: var(--ok-fg);
+  --color-idle-bg: var(--idle-bg);
+  --color-idle-fg: var(--idle-fg);
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+}

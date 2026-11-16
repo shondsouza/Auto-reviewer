@@ -572,15 +572,16 @@ export function createApp(deps) {}
 
 ### 5.9 Client
 
-| Module                   | Interface                                                                                                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api/client.js`          | `apiGet(path, params?) → Promise<data>`; adds base URL, timeout, turns non-2xx into an `ApiError`                                                                        |
-| `api/reviews.js`         | `fetchReviews({ page, limit, repo, severity })`, `fetchReview(id)`                                                                                                       |
-| `api/stats.js`           | `fetchStats()`                                                                                                                                                           |
-| `hooks/useFetch.js`      | `useFetch(fn, deps) → { data, error, loading, retry }` — one small hook, no data-fetching library                                                                        |
-| `pages/Dashboard.jsx`    | stat cards, reviews-per-day chart, filters, reviews table, pagination                                                                                                    |
-| `pages/ReviewDetail.jsx` | PR header + link, files reviewed/skipped, comment list                                                                                                                   |
-| `components/`            | `StatCard`, `ReviewsChart`, `ReviewsTable`, `Filters`, `Pagination`, `SeverityBadge`, `StatusBadge`, `CommentCard`, `LoadingState`, `EmptyState`, `ErrorState`, `Layout` |
+| Module                   | Interface                                                                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api/client.js`          | `apiGet(path, params?) → Promise<data>`; adds base URL, timeout, turns non-2xx into an `ApiError`                                                                                                                         |
+| `api/reviews.js`         | `fetchReviews({ page, limit, repo, severity })`, `fetchReview(id)`                                                                                                                                                        |
+| `api/stats.js`           | `fetchStats()`                                                                                                                                                                                                            |
+| `hooks/useFetch.js`      | `useFetch(fetcher) → { data, error, loading, retry }` — one small hook, no data-fetching library. `fetcher` is a `useCallback`-wrapped `(signal) => Promise`; the previous data stays on screen while the next page loads |
+| `lib/format.js`          | date, duration and sha formatting, skip-reason and failure wording, `isGithubUrl` (the UI only links out to github.com)                                                                                                   |
+| `pages/Dashboard.jsx`    | stat cards, reviews-per-day chart, filters, reviews table, pagination                                                                                                                                                     |
+| `pages/ReviewDetail.jsx` | PR header + link, files reviewed/skipped, comment list                                                                                                                                                                    |
+| `components/`            | `StatCard`, `ReviewsChart`, `ReviewsTable`, `Filters`, `Pagination`, `SeverityBadge`, `StatusBadge`, `CommentCard`, `LoadingState`, `EmptyState`, `ErrorState`, `Layout`                                                  |
 
 Filters and page number live in the URL query string (`useSearchParams`), so a filtered view can be shared and survives a refresh.
 

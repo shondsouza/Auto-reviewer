@@ -1,0 +1,177 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import App from '../App.jsx';
+import { mockApi, paramsOf, sampleReviewItem, samplePage, sampleStats } from '../test/mockApi.js';
+
+const renderAt = (url = '/') =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <App />
+    </MemoryRouter>,
+  );
+
+describe('Dashboard', () => {
+  it('shows a loading state, then the stats and the review table', async () => {
+    mockApi({
+      '/api/stats': { data: sampleStats() },
+      '/api/reviews': samplePage([
+        sampleReviewItem(),
+        sampleReviewItem({ id: 'b'.repeat(24), prTitle: 'Fix cache bug', status: 'partial' }),
+      ]),
+    });
+    renderAt();
+
+    expect(screen.getByText('Loading statistics…')).toBeInTheDocument();
+    expect(await screen.findByText('Add user lookup endpoint')).toBeInTheDocument();
+
+    const stat = (label) => screen.getByText(label).closest('div');
+    expect(within(stat('Reviews')).getByText('12')).toBeInTheDocument();
+    expect(within(stat('Issues found')).getByText('31')).toBeInTheDocument();
+    expect(within(stat('Critical issues')).getByText('4')).toBeInTheDocument();
+    expect(within(stat('Repositories')).getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('Fix cache bug')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /bar chart/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Issues by category')).toHaveTextContent('Security');
+  });
+
+  it('explains how to get started when there are no reviews at all', async () => {
+    mockApi({
+      '/api/stats': {
+        data: sampleStats({ totals: { reviews: 0, comments: 0, repos: 0 }, repos: [] }),
+      },
+      '/api/reviews': samplePage([]),
+    });
+    renderAt();
+    expect(await screen.findByText('No reviews yet')).toBeInTheDocument();
+    expect(screen.getByText(/Install the GitHub App/)).toBeInTheDocument();
+  });
+
+  it('shows an error with a retry button when the reviews request fails, and recovers', async () => {
+    let fail = true;
+    mockApi({
+      '/api/stats': { data: sampleStats() },
+      '/api/reviews': () =>
+        fail
+          ? {
+              status: 500,
+              body: { error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } },
+            }
+          : samplePage([sampleReviewItem()]),
+    });
+    renderAt();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Add user lookup endpoint')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says the server is unreachable (and hints at a cold start) on a network failure', async () => {
+    mockApi({
+      '/api/stats': new TypeError('Failed to fetch'),
+      '/api/reviews': new TypeError('Failed to fetch'),
+    });
+    renderAt();
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts[0]).toHaveTextContent('Could not reach the server');
+    expect(alerts[0]).toHaveTextContent(/free tier/i);
+  });
+
+  it('shows an error for the stats section without breaking the review table', async () => {
+    mockApi({
+      '/api/stats': {
+        status: 500,
+        body: { error: { code: 'INTERNAL_ERROR', message: 'Stats broke' } },
+      },
+      '/api/reviews': samplePage([sampleReviewItem()]),
+    });
+    renderAt();
+    expect(await screen.findByText('Stats broke')).toBeInTheDocument();
+    expect(await screen.findByText('Add user lookup endpoint')).toBeInTheDocument();
+  });
+
+  describe('filters and pagination', () => {
+    const setup = (url) => {
+      const fetchMock = mockApi({
+        '/api/stats': { data: sampleStats() },
+        '/api/reviews': (u) => {
+          const filtered =
+            u.searchParams.get('severity') === 'info' &&
+            u.searchParams.get('repo') === 'octocat/spoon-knife';
+          return filtered
+            ? samplePage([])
+            : samplePage([sampleReviewItem()], {
+                total: 45,
+                totalPages: 3,
+                page: Number(u.searchParams.get('page') ?? 1),
+              });
+        },
+      });
+      renderAt(url);
+      return fetchMock;
+    };
+
+    it('asks the API for the selected severity and goes back to page 1', async () => {
+      const fetchMock = setup('/?page=2');
+      await screen.findByText('Add user lookup endpoint');
+      expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({ page: '2', limit: '20' });
+
+      await userEvent.selectOptions(screen.getByLabelText('Has issues of severity'), 'critical');
+
+      await waitFor(() =>
+        expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({
+          severity: 'critical',
+          page: '1',
+        }),
+      );
+    });
+
+    it('asks the API for the selected repository', async () => {
+      const fetchMock = setup('/');
+      await screen.findByText('Add user lookup endpoint');
+      await userEvent.selectOptions(screen.getByLabelText('Repository'), 'octocat/spoon-knife');
+      await waitFor(() =>
+        expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({ repo: 'octocat/spoon-knife' }),
+      );
+    });
+
+    it('starts from the filters and page in the URL', async () => {
+      const fetchMock = setup('/?repo=octocat/hello-world&severity=warning&page=3');
+      await screen.findByText('Add user lookup endpoint');
+      expect(paramsOf(fetchMock, '/api/reviews')).toEqual({
+        page: '3',
+        limit: '20',
+        repo: 'octocat/hello-world',
+        severity: 'warning',
+      });
+      expect(screen.getByLabelText('Has issues of severity')).toHaveValue('warning');
+    });
+
+    it('ignores a garbage page or severity in the URL', async () => {
+      const fetchMock = setup('/?page=abc&severity=blocker');
+      await screen.findByText('Add user lookup endpoint');
+      expect(paramsOf(fetchMock, '/api/reviews')).toEqual({ page: '1', limit: '20' });
+    });
+
+    it('moves between pages', async () => {
+      const fetchMock = setup('/');
+      await screen.findByText('Page 1 of 3');
+      await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+      await waitFor(() => expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({ page: '2' }));
+      expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
+    });
+
+    it('offers to clear filters when nothing matches, and clearing refetches', async () => {
+      const fetchMock = setup('/?repo=octocat/spoon-knife&severity=info');
+      expect(await screen.findByText('No reviews match these filters')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+      expect(await screen.findByText('Add user lookup endpoint')).toBeInTheDocument();
+      expect(paramsOf(fetchMock, '/api/reviews')).toEqual({ page: '1', limit: '20' });
+    });
+  });
+});

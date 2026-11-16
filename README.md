@@ -27,7 +27,7 @@ npm run install:all
 cp server/.env.example server/.env     # fill in values, see docs/PLAN.md section 7
 cp client/.env.example client/.env
 npm run dev:server    # http://localhost:3000/health
-npm run dev:client    # http://localhost:5173
+npm run dev:client    # http://localhost:5173 (the dashboard)
 npm test              # server tests (client tests arrive in Phase 7)
 ```
 
@@ -43,3 +43,9 @@ npm --prefix server run smoke:llm -- gemini
 ```
 
 Then install the GitHub App on a **public throwaway repo**, push a branch with a few of the files from `demo/` (added in Phase 9) and open a pull request. The bot reviews it within a minute or two.
+
+## Dashboard
+
+`client/` is a React + Vite + Tailwind app that reads the server's read-only API (`GET /api/reviews`, `/api/reviews/:id`, `/api/stats`). It shows totals, reviews per day, issues by severity and category, and a filterable review history with a per-review detail page. Filters and the page number live in the URL, so a filtered view can be shared. It follows your OS light/dark setting.
+
+The API has no login yet (DLC 1), so install the GitHub App only on repositories whose review results you are happy to expose.
