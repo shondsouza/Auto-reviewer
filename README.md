@@ -2,6 +2,8 @@
 
 A GitHub App that reviews pull requests with an LLM, and a React dashboard that shows what it found.
 
+**Live dashboard:** https://pr-sentinel-mu.vercel.app (API: https://pr-sentinel-server.onrender.com/health). The backend runs on Render's free tier, so the first load after a quiet period can take about a minute.
+
 When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff, so only comments on lines the PR actually added survive. The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
 
 ```
@@ -66,7 +68,7 @@ Then install the App on a **public throwaway repo** and open a PR. The files in 
 
 These steps need your accounts, so they are yours to do.
 
-1. **MongoDB Atlas**: create a free M0 cluster, a database user, and allow network access from anywhere (Render's free tier has no fixed IP). Copy the connection string into `MONGODB_URI`.
+1. **MongoDB Atlas**: create a free M0 cluster, a database user, and allow network access for Render. Render's free tier has no fixed IP, but it publishes its outbound ranges (service page → Connect → Outbound); add those ranges to the Atlas IP Access List, which is safer than `0.0.0.0/0` (and Atlas may reject `0.0.0.0/0` anyway). Copy the connection string into `MONGODB_URI`.
 2. **Groq**: create an API key at console.groq.com/keys → `GROQ_API_KEY`.
 3. **Gemini**: create an API key in Google AI Studio, **without** a billing account. Open aistudio.google.com/rate-limit, pick a Flash model that shows free quota → `GEMINI_MODEL`.
 4. **GitHub App** (Settings → Developer settings → GitHub Apps → New):
