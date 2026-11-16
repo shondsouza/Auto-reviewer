@@ -3,18 +3,23 @@ import { createHealthRouter } from './routes/health.js';
 import { logger } from './config/logger.js';
 import { createWebhookRouter } from './webhook/router.js';
 import { enqueueReview } from './services/enqueueReview.js';
+import { isDbConnected as storeIsDbConnected } from './store/index.js';
 
 /**
  * Build the Express app. Does not listen, so tests can drive it with Supertest.
- * @param {{ onReviewJob?: (job: import('./services/enqueueReview.js').ReviewJob) => void }} [deps]
- *   injectable so tests can observe jobs without running the pipeline
+ * @param {{ onReviewJob?: (job: import('./services/enqueueReview.js').ReviewJob) => void,
+ *           isDbConnected?: () => boolean }} [deps]
+ *   injectable so tests can observe jobs without running the pipeline or needing a database
  * @returns {import('express').Express}
  */
-export function createApp({ onReviewJob = enqueueReview } = {}) {
+export function createApp({
+  onReviewJob = enqueueReview,
+  isDbConnected = storeIsDbConnected,
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
 
-  app.use(createHealthRouter());
+  app.use(createHealthRouter({ isDbConnected }));
   app.use(createWebhookRouter({ onReviewJob }));
 
   app.use((_req, res) => {

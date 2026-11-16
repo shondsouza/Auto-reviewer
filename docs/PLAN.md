@@ -216,6 +216,13 @@ The brief suggests `Installation`, `Review`, `Comment` "or your justified altern
 - `failed` — nothing was posted (could not fetch files, could not post, or every file failed).
 - `in_progress` — claimed, pipeline running. This is an addition to the three statuses in the brief; it is what makes the claim in step 7 possible. The dashboard shows it as a badge; stats ignore it.
 
+### 4.2a Behaviour decided in Phase 6
+
+- **Claim = insert.** `claimReview` inserts the `in_progress` document; the unique index makes that atomic, so of any number of simultaneous deliveries exactly one proceeds. On a duplicate key it takes over the existing document only if it is `failed` (retry on redelivery) or `in_progress` for more than 10 minutes (crashed process). `completed` and `partial` reviews are never re-claimed.
+- **No database, no review.** If the claim itself fails (DB down) the bot does not review, because it could not guarantee "never twice"; it posts the short failure notice instead. Models use `bufferCommands: false` so this fails immediately rather than after 10 seconds.
+- **Save failures do not undo a posted review.** The review is posted first, then saved; a failed save is logged only.
+- **Startup fails fast** if MongoDB is unreachable (`process.exit(1)`), and indexes are built before the server listens.
+
 ### 4.3 Indexes
 
 | Index                                                     | Purpose                                  |
@@ -601,6 +608,12 @@ Codes: `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `NOT_FOUND` (404), `RATE_
 
 ```json
 { "status": "ok", "uptimeSeconds": 1234, "db": "connected" }
+```
+
+`status` is `"degraded"` and `db` is `"disconnected"` when MongoDB is unreachable; the response is still `200` so uptime pingers keep working.
+
+```json
+{ "status": "degraded", "uptimeSeconds": 1234, "db": "disconnected" }
 ```
 
 ### `POST /webhooks/github`

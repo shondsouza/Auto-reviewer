@@ -1,0 +1,67 @@
+import mongoose from 'mongoose';
+
+const { Schema } = mongoose;
+
+const commentSchema = new Schema(
+  {
+    path: { type: String, required: true },
+    line: { type: Number, required: true },
+    severity: { type: String, enum: ['critical', 'warning', 'info'], required: true },
+    category: {
+      type: String,
+      enum: ['bug', 'security', 'error-handling', 'logic', 'performance'],
+      required: true,
+    },
+    message: { type: String, required: true },
+    suggestion: String,
+  },
+  { _id: false },
+);
+
+// Comments are embedded: a review has at most a handful, they are always read together
+// with it, and they never change after being written.
+const reviewSchema = new Schema(
+  {
+    installationId: { type: Number, required: true },
+    repoFullName: { type: String, required: true },
+    owner: { type: String, required: true },
+    repo: { type: String, required: true },
+    prNumber: { type: Number, required: true },
+    prTitle: String,
+    prUrl: String,
+    author: String,
+    headSha: { type: String, required: true, lowercase: true },
+    deliveryId: String,
+    // in_progress = claimed and running; the other three are final.
+    status: {
+      type: String,
+      enum: ['in_progress', 'completed', 'partial', 'failed'],
+      required: true,
+      default: 'in_progress',
+    },
+    providers: { type: [String], default: [] },
+    durationMs: { type: Number, default: 0 },
+    filesReviewed: { type: [{ _id: false, path: String, provider: String }], default: [] },
+    filesSkipped: { type: [{ _id: false, path: String, reason: String }], default: [] },
+    filesFailed: { type: [{ _id: false, path: String, error: String }], default: [] },
+    comments: { type: [commentSchema], default: [] },
+    totalFindings: { type: Number, default: 0 },
+    githubReviewId: Number,
+    error: String,
+  },
+  {
+    timestamps: true,
+    // Fail immediately when the DB is down instead of queueing the call for 10 seconds.
+    bufferCommands: false,
+  },
+);
+
+// Idempotency: one review per commit. The database enforces it, so it holds even when
+// two webhook deliveries are handled at the same moment or after a restart.
+reviewSchema.index({ repoFullName: 1, prNumber: 1, headSha: 1 }, { unique: true });
+// Dashboard queries: newest first, filtered by repo, filtered by severity.
+reviewSchema.index({ createdAt: -1 });
+reviewSchema.index({ repoFullName: 1, createdAt: -1 });
+reviewSchema.index({ 'comments.severity': 1, createdAt: -1 });
+
+export const Review = mongoose.model('Review', reviewSchema);

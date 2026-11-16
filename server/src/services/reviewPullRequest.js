@@ -2,11 +2,13 @@ import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { getPullRequestFiles, postReview } from '../github/index.js';
 import { filterFiles, rankComments, reviewDiff } from '../reviewer/index.js';
+import { claimReview, completeReview, failReview } from '../store/index.js';
 import { FAILURE_NOTICE, buildSummary } from './summary.js';
 
 /**
  * @typedef {Object} ReviewOutcome
- * @property {'completed'|'partial'|'failed'} status
+ * @property {'completed'|'partial'|'failed'|'skipped'} status "skipped" = this commit was already
+ *   reviewed (or is being reviewed), so nothing was done and nothing is saved
  * @property {{ path: string, provider: string|null }[]} filesReviewed
  * @property {{ path: string, reason: string }[]} filesSkipped
  * @property {{ path: string, error: string }[]} filesFailed
@@ -17,6 +19,23 @@ import { FAILURE_NOTICE, buildSummary } from './summary.js';
  * @property {number|null} githubReviewId
  * @property {string|null} error short reason when status is "failed"
  */
+
+/** @returns {ReviewOutcome} an empty outcome; callers override what they know */
+function outcomeOf(startedAt, overrides = {}) {
+  return {
+    status: 'completed',
+    filesReviewed: [],
+    filesSkipped: [],
+    filesFailed: [],
+    comments: [],
+    totalFindings: 0,
+    providers: [],
+    durationMs: Date.now() - startedAt,
+    githubReviewId: null,
+    error: null,
+    ...overrides,
+  };
+}
 
 /** Review files one at a time: the LLM queue is sequential anyway, and it keeps memory flat. */
 async function reviewFiles(files) {
@@ -37,18 +56,6 @@ async function tryPostFailureNotice(job) {
 async function run(job, startedAt) {
   const files = await getPullRequestFiles(job);
   const { reviewable, skipped } = filterFiles(files);
-  const outcome = {
-    status: 'completed',
-    filesReviewed: [],
-    filesSkipped: skipped,
-    filesFailed: [],
-    comments: [],
-    totalFindings: 0,
-    providers: [],
-    durationMs: 0,
-    githubReviewId: null,
-    error: null,
-  };
 
   if (reviewable.length === 0) {
     // A PR that only touches lock files or images gets no comment: a bot reply would be noise.
@@ -56,56 +63,77 @@ async function run(job, startedAt) {
       { deliveryId: job.deliveryId, skipped: skipped.length },
       'nothing reviewable, nothing posted',
     );
-    return { ...outcome, durationMs: Date.now() - startedAt };
+    return outcomeOf(startedAt, { filesSkipped: skipped });
   }
 
   const results = await reviewFiles(reviewable);
-  outcome.filesFailed = results
-    .filter((r) => r.error)
-    .map((r) => ({ path: r.path, error: r.error }));
-  outcome.filesReviewed = results
+  const filesFailed = results.filter((r) => r.error).map((r) => ({ path: r.path, error: r.error }));
+  const filesReviewed = results
     .filter((r) => !r.error)
     .map((r) => ({ path: r.path, provider: r.provider }));
-  outcome.providers = [...new Set(results.map((r) => r.provider).filter(Boolean))];
+  const providers = [...new Set(results.map((r) => r.provider).filter(Boolean))];
+  const base = { filesReviewed, filesSkipped: skipped, filesFailed, providers };
 
-  if (outcome.filesReviewed.length === 0) {
+  if (filesReviewed.length === 0) {
     await tryPostFailureNotice(job);
-    return {
-      ...outcome,
-      status: 'failed',
-      error: 'all_files_failed',
-      durationMs: Date.now() - startedAt,
-    };
+    return outcomeOf(startedAt, { ...base, status: 'failed', error: 'all_files_failed' });
   }
 
   const allFindings = results.flatMap((r) => r.comments);
-  outcome.totalFindings = allFindings.length;
-  outcome.comments = rankComments(allFindings, env.MAX_COMMENTS_PER_PR);
-  outcome.durationMs = Date.now() - startedAt;
-
+  const comments = rankComments(allFindings, env.MAX_COMMENTS_PER_PR);
+  const durationMs = Date.now() - startedAt;
   const posted = await postReview({
     ...job,
     body: buildSummary({
-      reviewed: outcome.filesReviewed.length,
+      reviewed: filesReviewed.length,
       skipped,
-      failed: outcome.filesFailed.length,
-      comments: outcome.comments,
-      totalFindings: outcome.totalFindings,
-      providers: outcome.providers,
+      failed: filesFailed.length,
+      comments,
+      totalFindings: allFindings.length,
+      providers,
       headSha: job.headSha,
-      durationMs: outcome.durationMs,
+      durationMs,
     }),
-    comments: outcome.comments,
+    comments,
   });
-  outcome.githubReviewId = posted.reviewId;
-  outcome.status = outcome.filesFailed.length > 0 ? 'partial' : 'completed';
-  return outcome;
+  return outcomeOf(startedAt, {
+    ...base,
+    status: filesFailed.length > 0 ? 'partial' : 'completed',
+    comments,
+    totalFindings: allFindings.length,
+    githubReviewId: posted.reviewId,
+  });
+}
+
+/** Run the pipeline; any failure becomes a "failed" outcome (and a notice on the PR). */
+async function runSafely(job, startedAt, where) {
+  try {
+    return await run(job, startedAt);
+  } catch (err) {
+    logger.error({ ...where, err }, 'review failed');
+    await tryPostFailureNotice(job);
+    return outcomeOf(startedAt, {
+      status: 'failed',
+      error: err.status ? `github_error_${err.status}` : 'unexpected_error',
+    });
+  }
+}
+
+/** Save the outcome. A save failure is logged, not thrown: the review itself is already on the PR. */
+async function persist(reviewId, outcome, where) {
+  try {
+    await (outcome.status === 'failed'
+      ? failReview(reviewId, outcome)
+      : completeReview(reviewId, outcome));
+  } catch (err) {
+    logger.error({ ...where, err }, 'could not save review outcome');
+  }
 }
 
 /**
- * The whole pipeline for one PR: fetch files, filter, review each, rank, post.
+ * The whole pipeline for one PR: claim, fetch files, filter, review each, rank, post, save.
  * Never throws: any failure is logged and returned as a "failed" outcome, so one bad PR
- * cannot crash the worker or leave an unhandled rejection. (Phase 6 adds saving it.)
+ * cannot crash the worker or leave an unhandled rejection.
  * @param {import('./enqueueReview.js').ReviewJob} job
  * @returns {Promise<ReviewOutcome>}
  */
@@ -117,33 +145,27 @@ export async function reviewPullRequest(job) {
     pr: job.prNumber,
     sha: job.headSha,
   };
-  logger.info(where, 'review started');
+
+  let reviewId;
   try {
-    const outcome = await run(job, startedAt);
-    logger.info(
-      {
-        ...where,
-        status: outcome.status,
-        comments: outcome.comments.length,
-        ms: outcome.durationMs,
-      },
-      'review finished',
-    );
-    return outcome;
+    reviewId = await claimReview(job);
   } catch (err) {
-    logger.error({ ...where, err }, 'review failed');
+    // Without the DB we cannot guarantee "never review a commit twice", so do not review.
+    logger.error({ ...where, err }, 'could not claim review (database unavailable?)');
     await tryPostFailureNotice(job);
-    return {
-      status: 'failed',
-      filesReviewed: [],
-      filesSkipped: [],
-      filesFailed: [],
-      comments: [],
-      totalFindings: 0,
-      providers: [],
-      durationMs: Date.now() - startedAt,
-      githubReviewId: null,
-      error: err.status ? `github_error_${err.status}` : 'unexpected_error',
-    };
+    return outcomeOf(startedAt, { status: 'failed', error: 'database_unavailable' });
   }
+  if (!reviewId) {
+    logger.info(where, 'commit already reviewed or in progress, skipping');
+    return outcomeOf(startedAt, { status: 'skipped' });
+  }
+
+  logger.info({ ...where, reviewId }, 'review started');
+  const outcome = await runSafely(job, startedAt, where);
+  await persist(reviewId, outcome, where);
+  logger.info(
+    { ...where, status: outcome.status, comments: outcome.comments.length, ms: outcome.durationMs },
+    'review finished',
+  );
+  return outcome;
 }

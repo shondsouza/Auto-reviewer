@@ -1,5 +1,6 @@
 import nock from 'nock';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startTestDb } from '../helpers/mongo.js';
 import { prFile } from '../helpers/github.js';
 import { answer } from '../helpers/reviewer.js';
 import {
@@ -15,6 +16,17 @@ import { API } from '../helpers/github.js';
 import { REVIEW_PATH } from '../helpers/pipeline.js';
 
 const normalise = (text) => text.replace(/reviewed in \d+s/, 'reviewed in Ns');
+
+let db;
+beforeAll(async () => {
+  db = await startTestDb();
+});
+afterAll(async () => {
+  await db.stop();
+});
+beforeEach(async () => {
+  await db.clear(); // every test uses the same commit SHA, so start each from an empty DB
+});
 
 describe('webhook to posted review (GitHub and LLM mocked)', () => {
   it('posts exactly the expected review for a PR with findings and skipped files', async () => {
