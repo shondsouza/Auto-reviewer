@@ -1,0 +1,24 @@
+name: Bad review comment
+description: A comment from AutoReviewer was wrong, unhelpful or noisy
+labels: [review-quality]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not paste private code. Describe it in words if the repository is private.
+  - type: input
+    id: link
+    attributes:
+      label: Link to the comment (if public)
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What was wrong?
+      options: [Factually wrong, Not a real problem, Style nitpick, Wrong line, Unclear, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why was it wrong or unhelpful?
+    validations:
+      required: true

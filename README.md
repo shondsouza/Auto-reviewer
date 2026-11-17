@@ -39,6 +39,18 @@ Hard rule for this project: every service is on a free plan that needs **no cred
 
 Limits are copied from each provider's documentation and can change; re-check them before relying on them.
 
+## Install
+
+AutoReviewer is a free beta. Install it on the repositories you want reviewed: https://github.com/apps/autoreviewer-app/installations/new. Then open a PR and see reviews at https://autoreviewerapp-mu.vercel.app.
+
+- **Cost:** free. **Limits:** 10 files per day per installation plus a shared daily budget; 10 files per PR.
+- **Privacy:** diffs go to Groq (Gemini fallback for public repositories only); no code is stored; reviews are deleted after 90 days or on uninstall.
+- **Opt out:** `skip-sentinel` label or `[skip sentinel]` in the title; or remove the repository from the installation.
+- **Uninstall:** https://github.com/settings/installations deletes your stored reviews.
+- **Report a problem:** [open an issue](https://github.com/shondsouza/Auto-reviewer/issues/new/choose).
+
+More in [docs/BETA.md](docs/BETA.md).
+
 ## Run it locally
 
 Needs Node 22.20 or newer.

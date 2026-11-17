@@ -155,6 +155,8 @@ Tests that prove it: user A cannot list, fetch by ID, filter to, or see in stats
 
 ## 8. Phase G — Beta onboarding
 
+**Status: implemented** (`docs/BETA.md`, README "Install", `.github/ISSUE_TEMPLATE/`; the App description is at the end of BETA.md for you to paste).
+
 `docs/BETA.md` and a README "Install" section (what it does, install link, cost, limits, privacy summary, opt-out, uninstall, how to report a problem); issue templates for a bug report and a "bad review comment"; and the text for the GitHub App's public description, for you to paste.
 
 ## 9. Phase H — Final check
