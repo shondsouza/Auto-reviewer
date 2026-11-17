@@ -26,7 +26,7 @@ export default function ReviewsChart({ data }) {
 
   return (
     <section
-      className="flex h-full flex-col rounded-xl border border-line bg-surface p-4"
+      className="flex h-full flex-col rounded-lg border border-line bg-surface p-4"
       aria-label="Reviews per day"
     >
       <div className="flex items-start justify-between gap-2">

@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import App from '../App.jsx';
 import { mockApi, sampleAdminStats } from '../test/mockApi.js';
 
@@ -12,6 +12,9 @@ const open = () =>
   );
 
 describe('Admin page', () => {
+  // Load the lazily-loaded page once up front, so tests do not race the first import.
+  beforeAll(() => import('./Admin.jsx'));
+
   it('shows installs, quota, helpful rate and the per-day table', async () => {
     mockApi({ '/api/admin/stats': { data: sampleAdminStats() }, '/api/me': { data: {} } });
     open();

@@ -46,7 +46,7 @@ export default function Admin() {
         Today: {q.files} files from {q.installationsActive} installations (cap{' '}
         {q.filesPerInstallationCap} per installation).
       </p>
-      <section className="rounded-xl border border-line bg-surface p-3 sm:p-4">
+      <section className="rounded-lg border border-line bg-surface p-3 sm:p-4">
         <h2 className="text-lg font-semibold">Last 14 days</h2>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm">

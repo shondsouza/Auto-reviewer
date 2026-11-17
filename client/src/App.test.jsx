@@ -15,7 +15,7 @@ describe('App routing', () => {
     expect(screen.getByText('Page not found')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /back to the dashboard/i })).toHaveAttribute(
       'href',
-      '/',
+      '/dashboard',
     );
   });
 

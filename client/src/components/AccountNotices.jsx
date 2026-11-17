@@ -1,8 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { loginUrl } from '../api/me.js';
-
-const INSTALL_URL =
-  import.meta.env.VITE_INSTALL_URL ?? 'https://github.com/apps/autoreviewer-app/installations/new';
+import { INSTALL_URL } from '../lib/links.js';
 
 const NOTICES = {
   failed: 'Sign-in did not complete. Please try again.',
@@ -11,21 +9,26 @@ const NOTICES = {
 
 const bar = 'border-b border-line px-4 py-2 text-center text-sm';
 
+/** The alert shown after a failed or cancelled sign-in (the server redirects to "/?login=..."). */
+export function LoginNotice() {
+  const [params] = useSearchParams();
+  const loginResult = NOTICES[params.get('login')];
+  if (!loginResult) return null;
+  return (
+    <p role="alert" className={`${bar} bg-crit-bg text-crit-fg`}>
+      {loginResult}
+    </p>
+  );
+}
+
 /**
  * The strip under the header that says what the visitor is looking at: demo data when logged
  * out, an install prompt when signed in with no repositories, and a notice after a failed login.
  */
 export default function AccountNotices({ me, returnTo }) {
-  const [params] = useSearchParams();
-  const loginResult = NOTICES[params.get('login')];
-
   return (
     <>
-      {loginResult && (
-        <p role="alert" className={`${bar} bg-crit-bg text-crit-fg`}>
-          {loginResult}
-        </p>
-      )}
+      <LoginNotice />
       {me && !me.user && (
         <p className={`${bar} bg-info-bg text-info-fg`}>
           <strong>Demo data.</strong> You are looking at reviews of a public demo repository.

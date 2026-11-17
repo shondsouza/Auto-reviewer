@@ -2,7 +2,7 @@
 
 A GitHub App that reviews pull requests with an LLM, and a React dashboard that shows what it found.
 
-**Live dashboard:** https://autoreviewerapp-mu.vercel.app (API: https://pr-sentinel-server.onrender.com/health). The backend runs on Render's free tier, so the first load after a quiet period can take about a minute.
+**Live site:** https://autoreviewerapp-mu.vercel.app (landing page) · [/demo](https://autoreviewerapp-mu.vercel.app/demo) (the dashboard with public demo data) · API: https://pr-sentinel-server.onrender.com/health. The backend runs on Render's free tier, so the first load after a quiet period can take about a minute.
 
 When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff, so only comments on lines the PR actually added survive. The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
 
@@ -41,7 +41,7 @@ Limits are copied from each provider's documentation and can change; re-check th
 
 ## Install
 
-AutoReviewer is a free beta. Install it on the repositories you want reviewed: https://github.com/apps/autoreviewer-app/installations/new. Then open a PR and see reviews at https://autoreviewerapp-mu.vercel.app.
+AutoReviewer is a free beta. Install it on the repositories you want reviewed: https://github.com/apps/autoreviewer-app/installations/new. Then open a PR and see reviews at https://autoreviewerapp-mu.vercel.app/dashboard (Sign in with GitHub).
 
 - **Cost:** free. **Limits:** 10 files per day per installation plus a shared daily budget; 10 files per PR.
 - **Privacy:** diffs go to Groq (Gemini fallback for public repositories only); no code is stored; reviews are deleted after 90 days or on uninstall.
@@ -59,7 +59,7 @@ Needs Node 22.20 or newer.
 npm run install:all
 cp server/.env.example server/.env     # fill in the values, see "One-time setup"
 npm run dev:server    # http://localhost:3000/health
-npm run dev:client    # http://localhost:5173 (the dashboard; it forwards /api and /auth to :3000)
+npm run dev:client    # http://localhost:5173 (the site; it forwards /api and /auth to :3000)
 npm test              # server and client tests
 npm run lint
 ```
@@ -111,9 +111,27 @@ Render stops an idle free service after 15 minutes, and waking takes longer than
 
 Optional: point a free uptime pinger at `/health` every 10 minutes to keep the service awake.
 
-## Dashboard
+## Website and dashboard
 
-`client/` is a React + Vite + Tailwind app that reads the server's read-only API (`GET /api/reviews`, `/api/reviews/:id`, `/api/stats`). It shows totals, reviews per day, issues by severity and category, and a filterable review history with a per-review detail page. Filters and the page number live in the URL, so a filtered view can be shared. It follows your OS light/dark setting.
+`client/` is a React + Vite + Tailwind app (dark theme) that reads the server's read-only API (`GET /api/reviews`, `/api/reviews/:id`, `/api/stats`, `/api/me`).
+
+| Route          | What it shows                                                                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`            | The landing page for visitors (live totals from `/api/stats`, a real bot comment, features, FAQ). A signed-in user is sent to `/dashboard`.                                            |
+| `/demo`        | The dashboard with the public demo repositories and a "Demo data" banner. A signed-in user is sent to `/dashboard` (the API scopes data to the user, so it cannot show the demo then). |
+| `/dashboard`   | Your own reviews. A visitor who is not signed in is sent to `/demo`.                                                                                                                   |
+| `/reviews/:id` | One review's findings.                                                                                                                                                                 |
+| `/privacy`     | The privacy page.                                                                                                                                                                      |
+| `/admin`       | Aggregate usage, for `ADMIN_GITHUB_LOGINS` only.                                                                                                                                       |
+
+The dashboard shows totals, reviews per day, issues by severity and category, and a filterable review history. Filters and the page number live in the URL, so a filtered view can be shared. The dashboard pages are loaded on demand, so the landing page does not download the chart library.
+
+Landing page notes:
+
+- **Photos** come from Unsplash (free licence) and are listed, with photographer credits, in `client/src/content/credits.js`; the footer credits them. The CSP allows images from `https://images.unsplash.com` only, besides the site itself and GitHub avatars. `client/public/hero-preload.js` preloads the hero photo on `/` (an external file, because the CSP forbids inline scripts); a test keeps its URLs in step with the page.
+- **Numbers** on the page are real: the proof strip is live from `/api/stats` (skeletons while the API wakes, a plain "unavailable" message if it fails, never a made-up number), and the engineering facts in `client/src/content/landing.js` record where each came from. Update them when they change.
+- **Images in `client/public/`:** `dashboard-preview*.webp` is a screenshot of the real `/demo` page, `og.png` is the 1200×630 social preview.
+- **Preview against the live API:** `API_ORIGIN=https://pr-sentinel-server.onrender.com npm --prefix client run preview` serves the production build on http://localhost:4173 with logged-out demo data (sign-in does not work there: the session cookie belongs to the remote host).
 
 ## Privacy and data handling
 

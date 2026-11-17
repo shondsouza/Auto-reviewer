@@ -106,9 +106,9 @@ function ReviewsSection({ reviews, filtered, onClear }) {
   );
 }
 
-/** Home page: headline numbers, charts, and the filterable review history. */
-export default function Dashboard() {
-  useDocumentTitle();
+/** Headline numbers, charts, and the filterable review history. */
+export default function Dashboard({ title = 'Dashboard' }) {
+  useDocumentTitle(title);
   const [params, setParams] = useSearchParams();
   const page = toPage(params.get('page'));
   const repo = params.get('repo') ?? '';
@@ -134,7 +134,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <h1 className="sr-only">Dashboard</h1>
+      <h1 className="sr-only">{title}</h1>
 
       {stats.error ? (
         <ErrorState error={stats.error} onRetry={stats.retry} />
@@ -144,7 +144,7 @@ export default function Dashboard() {
         <LoadingState label="Loading statistics" />
       )}
 
-      <section aria-label="Reviews" className="rounded-xl border border-line bg-surface p-3 sm:p-4">
+      <section aria-label="Reviews" className="rounded-lg border border-line bg-surface p-3 sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-lg font-semibold">Review history</h2>
           <Filters

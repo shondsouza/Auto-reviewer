@@ -1,22 +1,40 @@
-import { Route, Routes } from 'react-router-dom';
+import { lazy, useEffect } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
-import Admin from './pages/Admin.jsx';
-import Dashboard from './pages/Dashboard.jsx';
+import { SITE_URL } from './lib/links.js';
+import { DashboardPage, DemoPage } from './pages/DashboardRoutes.jsx';
+import Home from './pages/Home.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Privacy from './pages/Privacy.jsx';
-import ReviewDetail from './pages/ReviewDetail.jsx';
+
+const Admin = lazy(() => import('./pages/Admin.jsx'));
+const ReviewDetail = lazy(() => import('./pages/ReviewDetail.jsx'));
+
+/** Keep <link rel="canonical"> pointing at the current page on the live domain. */
+function Canonical() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', SITE_URL + pathname);
+  }, [pathname]);
+  return null;
+}
 
 /** Route table. The router itself is provided in main.jsx (and by tests). */
 export default function App() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="reviews/:id" element={<ReviewDetail />} />
-        <Route path="admin" element={<Admin />} />
-        <Route path="privacy" element={<Privacy />} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+    <>
+      <Canonical />
+      <Routes>
+        <Route index element={<Home />} />
+        <Route element={<Layout />}>
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="demo" element={<DemoPage />} />
+          <Route path="reviews/:id" element={<ReviewDetail />} />
+          <Route path="admin" element={<Admin />} />
+          <Route path="privacy" element={<Privacy />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </>
   );
 }

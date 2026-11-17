@@ -36,11 +36,20 @@ describe('vercel.json security headers', () => {
     expect(directive('form-action')).toEqual(["'self'"]);
   });
 
-  it('allows images only from itself, data URIs and GitHub avatars', () => {
+  it('allows images only from itself, data URIs, GitHub avatars and the Unsplash CDN', () => {
     expect(directive('img-src')).toEqual([
       "'self'",
       'data:',
       'https://avatars.githubusercontent.com',
+      'https://images.unsplash.com',
+    ]);
+  });
+
+  it('allows no other third-party origin anywhere in the policy', () => {
+    const hosts = headers['Content-Security-Policy'].match(/https?:\/\/[^\s;]+/g);
+    expect(hosts.sort()).toEqual([
+      'https://avatars.githubusercontent.com',
+      'https://images.unsplash.com',
     ]);
   });
 
@@ -56,5 +65,15 @@ describe('vercel.json security headers', () => {
 
   it('keeps the single-page-app rewrite so deep links do not 404', () => {
     expect(config.rewrites).toContainEqual({ source: '/(.*)', destination: '/index.html' });
+  });
+
+  it('serves /demo, /dashboard and deep links through the single-page-app fallback', () => {
+    const fallback = new RegExp(`^${config.rewrites.at(-1).source}$`);
+    for (const path of ['/', '/demo', '/dashboard', '/reviews/abc123', '/privacy', '/admin']) {
+      expect(config.rewrites.slice(0, 2).some((r) => path.startsWith(r.source.split(':')[0]))).toBe(
+        false,
+      );
+      expect(fallback.test(path)).toBe(true);
+    }
   });
 });

@@ -7,7 +7,7 @@ AutoReviewer is a GitHub App that reviews your pull requests with a free LLM and
 1. Open https://github.com/apps/autoreviewer-app/installations/new
 2. Choose an account and **only the repositories you want reviewed**.
 3. Open a pull request. A review appears within a few minutes (the first one after a quiet period can take about a minute).
-4. See your reviews at https://autoreviewerapp-mu.vercel.app (Sign in with GitHub).
+4. See your reviews at https://autoreviewerapp-mu.vercel.app/dashboard (Sign in with GitHub). A live demo with public data is at https://autoreviewerapp-mu.vercel.app/demo.
 
 ## What it does and does not do
 

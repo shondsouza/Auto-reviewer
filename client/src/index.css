@@ -1,63 +1,54 @@
 @import 'tailwindcss';
 
-/* Colour tokens. Components use roles (bg-surface, text-ink-2, ...), never raw hex, so light and
-   dark swap in one place. Chart colour is the validated default palette (series 1). */
+/* Colour tokens. Components use roles (bg-surface, text-ink-2, ...), never raw hex.
+   One dark theme: near-black page, hairline borders, white type and a mint accent.
+   Every text colour below keeps at least 4.5:1 contrast on --page, --surface and --raised. */
 :root {
-  color-scheme: light;
-  --page: #f4f4f2;
-  --surface: #fcfcfb;
-  --line: #e3e2de;
-  --ink: #0b0b0b;
-  --ink-2: #52514e;
-  --ink-3: #6f6e69;
-  --series: #2a78d6;
-  --grid: #e8e7e3;
+  color-scheme: dark;
+  --page: #0b0d10;
+  --surface: #12151a;
+  --raised: #181c22;
+  --line: #262b33;
+  --ink: #f2f4f7;
+  --ink-2: #b4bcc8;
+  --ink-3: #8a93a1;
+  --series: #3ee6b0;
+  --accent: #3ee6b0;
+  --accent-deep: #14b88a;
+  --accent-ink: #03140e;
+  --label: #6ff0c6;
+  --grid: #20252c;
 
-  --crit-bg: #fdecec;
-  --crit-fg: #a61b1b;
-  --warn-bg: #fff3d4;
-  --warn-fg: #7a4f00;
-  --info-bg: #e6f0fc;
-  --info-fg: #1a55a3;
-  --ok-bg: #e4f5e6;
-  --ok-fg: #14602a;
-  --idle-bg: #ecebe8;
-  --idle-fg: #52514e;
-}
+  --crit-bg: #3a1a1d;
+  --crit-fg: #ff9ba3;
+  --warn-bg: #36290f;
+  --warn-fg: #f5c35a;
+  --info-bg: #142338;
+  --info-fg: #8bbaf7;
+  --ok-bg: #0f2e22;
+  --ok-fg: #7fe3bf;
+  --idle-bg: #20252c;
+  --idle-fg: #c3c9d3;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #111110;
-    --surface: #1a1a19;
-    --line: #2e2d2b;
-    --ink: #f0efec;
-    --ink-2: #c3c2b7;
-    --ink-3: #98978e;
-    --series: #3987e5;
-    --grid: #2a2927;
-
-    --crit-bg: #3a1c1c;
-    --crit-fg: #ff9b9b;
-    --warn-bg: #382d10;
-    --warn-fg: #f2c14e;
-    --info-bg: #14263d;
-    --info-fg: #8bbaf7;
-    --ok-bg: #12301a;
-    --ok-fg: #7fd994;
-    --idle-bg: #2a2927;
-    --idle-fg: #c3c2b7;
-  }
+  --add-bg: #0e2a20;
+  --add-fg: #7fe3bf;
+  --del-bg: #33161a;
+  --del-fg: #ff9ba3;
 }
 
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
+  --color-raised: var(--raised);
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-series: var(--series);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-ink: var(--accent-ink);
+  --color-label: var(--label);
   --color-crit-bg: var(--crit-bg);
   --color-crit-fg: var(--crit-fg);
   --color-warn-bg: var(--warn-bg);
@@ -68,17 +59,138 @@
   --color-ok-fg: var(--ok-fg);
   --color-idle-bg: var(--idle-bg);
   --color-idle-fg: var(--idle-fg);
+  --color-add-bg: var(--add-bg);
+  --color-add-fg: var(--add-fg);
+  --color-del-bg: var(--del-bg);
+  --color-del-fg: var(--del-fg);
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--page);
   color: var(--ink);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The headline's last words fade from white into the accent. */
+.text-fade {
+  background: linear-gradient(90deg, #ffffff 0%, #b8f7e2 40%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Faint grid behind the landing page, fading out towards the edges. Decorative only. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 100%);
+}
+
+/* Soft accent glow placed behind a key element. */
+.glow {
+  background: radial-gradient(closest-side, rgb(62 230 176 / 0.22), transparent);
+  filter: blur(20px);
+}
+
+/* Thin accent rule under panels. Decorative only. */
+.rule-segments {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--accent-deep) 20%,
+    var(--accent) 50%,
+    var(--accent-deep) 80%,
+    transparent 100%
+  );
+  opacity: 0.6;
+}
+
+/* Scroll reveal. `reveal-ready` is only set when IntersectionObserver exists and motion is
+   allowed, so content is never hidden without a way to show it again. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-ready .reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 0.6s ease,
+      transform 0.6s ease;
+  }
+  .reveal-ready .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* The hero review comment appears line by line. */
+  .type-in > * {
+    animation: appear 0.45s ease both;
+    animation-delay: calc(var(--i, 0) * 260ms + 150ms);
+  }
+  .caret::after {
+    content: '';
+    display: inline-block;
+    width: 0.5ch;
+    height: 1em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    background: var(--accent);
+    animation: blink 1s steps(1) infinite;
+  }
+}
+
+@media print {
+  .reveal-ready .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* <details> marker: we draw our own plus/minus. */
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary {
+  list-style: none;
+}
+.faq details[open] .faq-icon {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

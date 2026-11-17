@@ -2,7 +2,7 @@
 export default function BreakdownCard({ title, rows }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <section className="rounded-xl border border-line bg-surface p-4" aria-label={title}>
+    <section className="rounded-lg border border-line bg-surface p-4" aria-label={title}>
       <h2 className="text-sm font-medium text-ink-2">{title}</h2>
       <ul className="mt-3 space-y-2">
         {rows.map((row) => (

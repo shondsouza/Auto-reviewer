@@ -14,6 +14,6 @@ describe('useDocumentTitle', () => {
 
   it('uses the site title when no page name is given', () => {
     renderHook(() => useDocumentTitle());
-    expect(document.title).toBe('AutoReviewer · AI pull request reviews');
+    expect(document.title).toBe('AutoReviewer · AI code review for GitHub pull requests');
   });
 });

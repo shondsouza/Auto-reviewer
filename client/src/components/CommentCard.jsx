@@ -36,7 +36,7 @@ function Location({ comment, prUrl }) {
 /** One finding: where it is, how severe, what is wrong and a suggested fix. */
 export default function CommentCard({ comment, prUrl = null }) {
   return (
-    <li className="rounded-xl border border-line bg-surface p-4">
+    <li className="rounded-lg border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
         <SeverityBadge severity={comment.severity} />
         <span className="rounded-full bg-page px-2 py-0.5 text-xs text-ink-2">

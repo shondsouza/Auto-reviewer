@@ -1,11 +1,11 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import App from '../App.jsx';
 import { mockApi, paramsOf, sampleReviewItem, samplePage, sampleStats } from '../test/mockApi.js';
 
-const renderAt = (url = '/') =>
+const renderAt = (url = '/dashboard') =>
   render(
     <MemoryRouter initialEntries={[url]}>
       <App />
@@ -13,17 +13,26 @@ const renderAt = (url = '/') =>
   );
 
 describe('Dashboard', () => {
+  // Load the lazily-loaded page once up front, so tests do not race the first import.
+  beforeAll(() => import('./Dashboard.jsx'));
+
   it('shows a loading state, then the stats and the review table', async () => {
-    mockApi({
+    const fetchMock = mockApi({
       '/api/stats': { data: sampleStats() },
       '/api/reviews': samplePage([
         sampleReviewItem(),
         sampleReviewItem({ id: 'b'.repeat(24), prTitle: 'Fix cache bug', status: 'partial' }),
       ]),
     });
+    // Answer a little late, so the loading state is visible after the page chunk loads.
+    const answer = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (input) => {
+      await new Promise((r) => setTimeout(r, 150));
+      return answer(input);
+    });
     renderAt();
 
-    expect(screen.getByText('Loading statistics…')).toBeInTheDocument();
+    expect(await screen.findByText('Loading statistics…')).toBeInTheDocument();
     expect(await screen.findByText('Add user lookup endpoint')).toBeInTheDocument();
 
     const stat = (label) => screen.getByText(label).closest('div');
@@ -117,7 +126,7 @@ describe('Dashboard', () => {
     };
 
     it('asks the API for the selected severity and goes back to page 1', async () => {
-      const fetchMock = setup('/?page=2');
+      const fetchMock = setup('/dashboard?page=2');
       await screen.findByText('Add user lookup endpoint');
       expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({ page: '2', limit: '20' });
 
@@ -132,7 +141,7 @@ describe('Dashboard', () => {
     });
 
     it('asks the API for the selected repository', async () => {
-      const fetchMock = setup('/');
+      const fetchMock = setup('/dashboard');
       await screen.findByText('Add user lookup endpoint');
       await userEvent.selectOptions(screen.getByLabelText('Repository'), 'octocat/spoon-knife');
       await waitFor(() =>
@@ -141,7 +150,7 @@ describe('Dashboard', () => {
     });
 
     it('starts from the filters and page in the URL', async () => {
-      const fetchMock = setup('/?repo=octocat/hello-world&severity=warning&page=3');
+      const fetchMock = setup('/dashboard?repo=octocat/hello-world&severity=warning&page=3');
       await screen.findByText('Add user lookup endpoint');
       expect(paramsOf(fetchMock, '/api/reviews')).toEqual({
         page: '3',
@@ -153,13 +162,13 @@ describe('Dashboard', () => {
     });
 
     it('ignores a garbage page or severity in the URL', async () => {
-      const fetchMock = setup('/?page=abc&severity=blocker');
+      const fetchMock = setup('/dashboard?page=abc&severity=blocker');
       await screen.findByText('Add user lookup endpoint');
       expect(paramsOf(fetchMock, '/api/reviews')).toEqual({ page: '1', limit: '20' });
     });
 
     it('moves between pages', async () => {
-      const fetchMock = setup('/');
+      const fetchMock = setup('/dashboard');
       await screen.findByText('Page 1 of 3');
       await userEvent.click(screen.getByRole('button', { name: 'Next' }));
       await waitFor(() => expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({ page: '2' }));
@@ -167,7 +176,7 @@ describe('Dashboard', () => {
     });
 
     it('offers to clear filters when nothing matches, and clearing refetches', async () => {
-      const fetchMock = setup('/?repo=octocat/spoon-knife&severity=info');
+      const fetchMock = setup('/dashboard?repo=octocat/spoon-knife&severity=info');
       expect(await screen.findByText('No reviews match these filters')).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));

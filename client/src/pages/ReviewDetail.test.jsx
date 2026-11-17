@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import App from '../App.jsx';
 import { mockApi, sampleDetail } from '../test/mockApi.js';
 
@@ -14,6 +14,9 @@ const renderDetail = (id = ID) =>
   );
 
 describe('ReviewDetail', () => {
+  // Load the lazily-loaded page once up front, so tests do not race the first import.
+  beforeAll(() => import('./ReviewDetail.jsx'));
+
   it('shows the PR, a link to it on GitHub, the facts and each finding', async () => {
     mockApi({ [`/api/reviews/${ID}`]: { data: sampleDetail() } });
     renderDetail();
@@ -131,6 +134,9 @@ describe('ReviewDetail', () => {
   it('links back to the dashboard', async () => {
     mockApi({ [`/api/reviews/${ID}`]: { data: sampleDetail() } });
     renderDetail();
-    expect(await screen.findByRole('link', { name: /all reviews/i })).toHaveAttribute('href', '/');
+    expect(await screen.findByRole('link', { name: /all reviews/i })).toHaveAttribute(
+      'href',
+      '/dashboard',
+    );
   });
 });

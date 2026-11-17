@@ -9,6 +9,8 @@ const SUFFIX = 'AutoReviewer';
  */
 export function useDocumentTitle(page) {
   useEffect(() => {
-    document.title = page ? `${page} · ${SUFFIX}` : `${SUFFIX} · AI pull request reviews`;
+    document.title = page
+      ? `${page} · ${SUFFIX}`
+      : `${SUFFIX} · AI code review for GitHub pull requests`;
   }, [page]);
 }
