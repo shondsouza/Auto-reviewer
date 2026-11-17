@@ -1,5 +1,6 @@
-const buttonClass =
-  'rounded-md border border-line bg-surface min-h-9 px-3 py-1.5 text-sm hover:bg-page focus-visible:outline-2 focus-visible:outline-series disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface';
+import { glassControl } from '../lib/ui.js';
+
+const buttonClass = `${glassControl} min-h-10 px-4 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-series`;
 
 /** Previous / next with "Page X of Y". Renders nothing when there is only one page. */
 export default function Pagination({ page, totalPages, onPage }) {

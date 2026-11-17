@@ -36,7 +36,7 @@ function NavItem({ item, className, onClick }) {
 }
 
 /**
- * Sticky header for the landing page. On small screens the links fold into a menu button;
+ * Floating pill header for the landing page. On small screens the links fold into a menu button;
  * Escape closes it and returns focus to the button.
  */
 export default function LandingNav({ me }) {
@@ -56,22 +56,22 @@ export default function LandingNav({ me }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const link = `inline-flex min-h-10 items-center rounded-md px-3 text-sm text-ink-2 transition-colors hover:text-ink ${focusRing}`;
+  const link = `inline-flex min-h-10 items-center rounded-full px-3 text-sm text-ink-2 transition-colors hover:text-ink ${focusRing}`;
   const close = () => setOpen(false);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-page/75 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+    <header className="sticky top-0 z-30 px-3 pt-3 sm:px-4 sm:pt-4">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 glass rounded-full pl-4 pr-2">
         <Link
           to="/"
-          className={`inline-flex min-h-10 items-center gap-2 rounded-md text-lg font-semibold tracking-tight ${focusRing}`}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-full text-base font-semibold tracking-tight ${focusRing}`}
         >
           <Logo />
           <span>AutoReviewer</span>
         </Link>
 
         <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
+          <ul className="flex items-center">
             {LINKS.map((item) => (
               <li key={item.label}>
                 <NavItem item={item} className={link} />
@@ -97,7 +97,7 @@ export default function LandingNav({ me }) {
             aria-expanded={open}
             aria-controls="mobile-menu"
             onClick={() => setOpen((v) => !v)}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-md border border-line text-ink lg:hidden ${focusRing}`}
+            className={`inline-flex h-10 w-10 items-center justify-center glass glass-hover rounded-full text-ink lg:hidden ${focusRing}`}
           >
             <span className="sr-only">{open ? 'Close menu' : 'Open menu'}</span>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5">
@@ -125,9 +125,9 @@ export default function LandingNav({ me }) {
         <nav
           id="mobile-menu"
           aria-label="Mobile"
-          className="border-t border-line bg-page lg:hidden"
+          className="glass mx-auto mt-2 max-w-5xl rounded-3xl lg:hidden"
         >
-          <ul className="mx-auto max-w-6xl space-y-1 px-4 py-3">
+          <ul className="space-y-1 p-3">
             {LINKS.map((item) => (
               <li key={item.label}>
                 <NavItem item={item} className={`${link} w-full`} onClick={close} />

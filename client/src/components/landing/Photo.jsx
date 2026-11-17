@@ -1,10 +1,17 @@
 import { HERO_QUALITY, unsplashSrcSet, unsplashUrl } from '../../content/credits.js';
 
 /**
- * A full-bleed Unsplash photo behind a section, under a dark overlay so text stays readable.
- * Decorative (alt=""). Lazy unless `priority`, which is only for the hero.
+ * A full-bleed Unsplash photo behind a section, under an overlay so text stays readable.
+ * Decorative (alt=""). Lazy unless `priority`, which is only for the hero. `imgClassName`
+ * sets the crop (object-position).
  */
-export default function Photo({ photo, priority = false, overlay = '', className = '' }) {
+export default function Photo({
+  photo,
+  priority = false,
+  overlay = '',
+  className = '',
+  imgClassName = '',
+}) {
   const quality = priority ? HERO_QUALITY : 60;
   return (
     <div aria-hidden="true" className={`absolute inset-0 -z-10 overflow-hidden ${className}`}>
@@ -18,7 +25,7 @@ export default function Photo({ photo, priority = false, overlay = '', className
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
         decoding={priority ? 'sync' : 'async'}
-        className="h-full w-full object-cover"
+        className={`h-full w-full object-cover ${imgClassName}`}
       />
       <div className={`absolute inset-0 ${overlay}`} />
     </div>

@@ -9,6 +9,6 @@ if (location.pathname === '/') {
   link.fetchPriority = 'high';
   link.imageSizes = '100vw';
   link.imageSrcset =
-    'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=640&q=45 640w, https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=1024&q=45 1024w, https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=1600&q=45 1600w';
+    'https://images.unsplash.com/photo-1483347756197-71ef80e95f73?auto=format&fit=crop&w=640&q=55 640w, https://images.unsplash.com/photo-1483347756197-71ef80e95f73?auto=format&fit=crop&w=1024&q=55 1024w, https://images.unsplash.com/photo-1483347756197-71ef80e95f73?auto=format&fit=crop&w=1600&q=55 1600w';
   document.head.appendChild(link);
 }

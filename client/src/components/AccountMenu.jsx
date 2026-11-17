@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loginUrl, logout } from '../api/me.js';
 
 const button =
-  'inline-flex min-h-9 items-center gap-2 rounded-md border border-line px-3 text-sm hover:bg-page focus-visible:outline-2 focus-visible:outline-series';
+  'inline-flex min-h-9 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 text-sm transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-series';
 
 /** "Sign in with GitHub" for visitors; avatar and a sign-out menu for signed-in users. */
 export default function AccountMenu({ me, returnTo }) {
@@ -62,15 +62,12 @@ export default function AccountMenu({ me, returnTo }) {
         <span>{me.user.login}</span>
       </button>
       {open && (
-        <div
-          role="menu"
-          className="absolute right-0 z-10 mt-1 min-w-40 rounded-md border border-line bg-surface p-1 shadow"
-        >
+        <div role="menu" className="glass absolute right-0 z-10 mt-2 min-w-44 rounded-2xl p-1.5">
           {me.isAdmin && (
             <a
               href="/admin"
               role="menuitem"
-              className="flex min-h-9 w-full items-center rounded px-3 text-left text-sm hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
+              className="flex min-h-9 w-full items-center rounded-xl px-3 text-left text-sm hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-series"
             >
               Admin
             </a>
@@ -80,7 +77,7 @@ export default function AccountMenu({ me, returnTo }) {
             role="menuitem"
             disabled={busy}
             onClick={signOut}
-            className="flex min-h-9 w-full items-center rounded px-3 text-left text-sm hover:bg-page focus-visible:outline-2 focus-visible:outline-series disabled:opacity-50"
+            className="flex min-h-9 w-full items-center rounded-xl px-3 text-left text-sm hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-series disabled:opacity-50"
           >
             {busy ? 'Signing out…' : 'Sign out'}
           </button>

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDay } from '../lib/format.js';
+import { glassControl } from '../lib/ui.js';
 
 function ChartTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const { date, count } = payload[0].payload;
   return (
-    <div className="rounded-md border border-line bg-surface px-3 py-2 text-sm shadow">
+    <div className="glass rounded-xl px-3 py-2 text-sm">
       <p className="text-ink-2">{formatDay(date)}</p>
       <p className="font-medium tabular-nums">
         {count} {count === 1 ? 'review' : 'reviews'}
@@ -25,10 +26,7 @@ export default function ReviewsChart({ data }) {
   const total = data.reduce((n, d) => n + d.count, 0);
 
   return (
-    <section
-      className="flex h-full flex-col rounded-lg border border-line bg-surface p-4"
-      aria-label="Reviews per day"
-    >
+    <section className="glass flex h-full flex-col rounded-3xl p-5" aria-label="Reviews per day">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-medium text-ink-2">Reviews per day</h2>
@@ -37,7 +35,7 @@ export default function ReviewsChart({ data }) {
         <button
           type="button"
           onClick={() => setAsTable((v) => !v)}
-          className="rounded-md border border-line min-h-9 px-3 py-1 text-xs text-ink-2 hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
+          className={`${glassControl} min-h-9 px-4 py-1 text-xs focus-visible:outline-2 focus-visible:outline-series`}
         >
           {asTable ? 'Show chart' : 'Show table'}
         </button>

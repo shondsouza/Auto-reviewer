@@ -23,52 +23,62 @@ import { focusRing } from '../lib/ui.js';
 
 /* ------------------------------------------------------------------------------------------ */
 
-function Hero() {
+/**
+ * The hero's background starts at the very top of the page, behind the floating glass nav, so
+ * the glass has colour to bend: a green aurora over a dark treeline, shown nearly as-is. A
+ * soft shade behind the headline keeps the text readable, and the photo fades into the page
+ * at the bottom.
+ */
+function HeroBackdrop() {
   return (
-    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
+    <div
+      aria-hidden="true"
+      className="absolute inset-x-0 top-0 -z-10 h-[52rem] overflow-hidden sm:h-[56rem]"
+    >
       <Photo
         photo={PHOTOS.hero}
         priority
-        overlay="bg-[linear-gradient(180deg,rgb(11_13_16/0.82)_0%,rgb(11_13_16/0.9)_55%,var(--page)_100%)]"
+        imgClassName="object-[center_40%]"
+        overlay="bg-[radial-gradient(ellipse_45%_32%_at_50%_42%,rgb(11_13_16/0.55),transparent),linear-gradient(180deg,rgb(11_13_16/0.3)_0%,rgb(11_13_16/0.15)_45%,rgb(11_13_16/0.55)_78%,var(--page)_100%)]"
       />
-      <div aria-hidden="true" className="bg-grid absolute inset-0 -z-10" />
-      <div
-        aria-hidden="true"
-        className="glow absolute -right-40 top-10 -z-10 h-[32rem] w-[32rem] opacity-70"
-      />
+    </div>
+  );
+}
 
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-28 lg:pt-24">
-        <div className="min-w-0 space-y-7">
-          <Eyebrow>AI code review for GitHub — free beta</Eyebrow>
-          <h1
-            id="hero-title"
-            className="text-[2.6rem] font-semibold leading-[1.04] tracking-tight text-balance sm:text-6xl lg:text-[4.1rem]"
-          >
-            Catch the real bugs in every pull request.{' '}
-            <span className="text-fade">Skip the noise.</span>
-          </h1>
-          <p className="max-w-xl text-lg leading-relaxed text-ink-2 text-pretty sm:text-xl">
-            AutoReviewer reads each diff and leaves at most five comments, on the lines you added:
-            bugs, security holes, missing error handling.{' '}
-            <span className="text-ink">Never style.</span>
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <CTAButton href={INSTALL_URL} external size="lg">
-              Install free on GitHub <span aria-hidden="true">→</span>
-            </CTAButton>
-            <CTAButton to="/demo" variant="secondary" size="lg">
-              See live demo
-            </CTAButton>
-          </div>
-          <p className="font-mono text-xs text-ink-3">
-            Free · No card · Never approves or blocks a merge
-          </p>
+function Hero() {
+  return (
+    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
+      <div className="mx-auto flex max-w-4xl flex-col items-center px-4 pb-16 pt-24 text-center sm:pt-32 lg:pt-40">
+        <p className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-ink-2">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+          AI code review for GitHub · Free beta
+        </p>
+        <h1
+          id="hero-title"
+          className="mt-7 text-[2.5rem] font-semibold leading-[1.05] tracking-tight text-balance sm:text-6xl lg:text-7xl"
+        >
+          Catch the real bugs in every pull request
+        </h1>
+        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-2 text-pretty sm:text-xl">
+          At most five comments, on the lines you added: bugs, security holes, missing error
+          handling. Never style.
+        </p>
+        <div className="mt-10 flex flex-wrap justify-center gap-3">
+          <CTAButton href={INSTALL_URL} external size="lg">
+            Install free on GitHub <span aria-hidden="true">→</span>
+          </CTAButton>
+          <CTAButton to="/demo" variant="secondary" size="lg">
+            See live demo
+          </CTAButton>
         </div>
+      </div>
 
-        <div className="relative min-w-0">
-          <div aria-hidden="true" className="glow absolute -inset-10 -z-10" />
-          <CodeReviewMock comments={PR3_COMMENTS} />
-        </div>
+      <div className="relative mx-auto max-w-3xl px-4 pb-24 sm:pb-32">
+        <div
+          aria-hidden="true"
+          className="glow absolute inset-x-0 -top-10 bottom-10 -z-10 opacity-60"
+        />
+        <CodeReviewMock comments={PR3_COMMENTS} />
       </div>
     </section>
   );
@@ -406,7 +416,7 @@ function Faq() {
 
 function FinalCta() {
   return (
-    <section aria-labelledby="cta-title" className="px-4 pb-24 sm:pb-32">
+    <section aria-labelledby="cta-title" className="px-4 pb-12 sm:pb-16">
       <div className="reveal relative isolate mx-auto max-w-6xl overflow-hidden rounded-3xl border border-accent/30 px-6 py-16 text-center sm:px-12 sm:py-24">
         <Photo
           photo={PHOTOS.cta}
@@ -442,7 +452,8 @@ export default function Landing({ me }) {
   useDocumentTitle();
   useReveal();
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative isolate flex min-h-screen flex-col">
+      <HeroBackdrop />
       <a
         href="#main"
         className={`sr-only rounded-md bg-surface px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 ${focusRing}`}

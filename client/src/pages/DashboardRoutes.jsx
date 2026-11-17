@@ -21,5 +21,5 @@ export function DashboardPage() {
 export function DemoPage() {
   const { me } = useOutletContext() ?? {};
   if (me?.user) return <Navigate to="/dashboard" replace />;
-  return <Dashboard title="Live demo" />;
+  return <Dashboard title="Live demo" demo />;
 }

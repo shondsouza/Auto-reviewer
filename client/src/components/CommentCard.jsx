@@ -36,17 +36,17 @@ function Location({ comment, prUrl }) {
 /** One finding: where it is, how severe, what is wrong and a suggested fix. */
 export default function CommentCard({ comment, prUrl = null }) {
   return (
-    <li className="rounded-lg border border-line bg-surface p-4">
+    <li className="glass rounded-3xl p-5">
       <div className="flex flex-wrap items-center gap-2">
         <SeverityBadge severity={comment.severity} />
-        <span className="rounded-full bg-page px-2 py-0.5 text-xs text-ink-2">
+        <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-xs text-ink-2">
           {comment.category}
         </span>
         <Location comment={comment} prUrl={prUrl} />
       </div>
       <p className="mt-2 text-sm">{comment.message}</p>
       {comment.suggestion && (
-        <p className="mt-2 rounded-md bg-page px-3 py-2 text-sm text-ink-2">
+        <p className="mt-3 rounded-2xl bg-black/25 px-4 py-3 text-sm text-ink-2">
           <span className="font-medium text-ink">Suggestion: </span>
           {comment.suggestion}
         </p>

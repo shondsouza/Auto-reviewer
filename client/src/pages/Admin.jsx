@@ -23,7 +23,7 @@ export default function Admin() {
   const helpful = helpfulStat(data.helpful);
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Admin</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Admin</h1>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Installations"
@@ -46,7 +46,7 @@ export default function Admin() {
         Today: {q.files} files from {q.installationsActive} installations (cap{' '}
         {q.filesPerInstallationCap} per installation).
       </p>
-      <section className="rounded-lg border border-line bg-surface p-3 sm:p-4">
+      <section className="glass rounded-3xl p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Last 14 days</h2>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm">

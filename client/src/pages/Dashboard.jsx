@@ -33,7 +33,7 @@ function StatsSection({ stats }) {
   const perReview = totals.reviews > 0 ? (totals.comments / totals.reviews).toFixed(1) : null;
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Reviews" value={totals.reviews} />
         <StatCard
           label="Issues found"
@@ -47,13 +47,18 @@ function StatsSection({ stats }) {
           hint={bySeverity.critical > 0 ? 'Worth a look first' : 'Nothing critical so far'}
         />
         <StatCard label="Repositories" value={totals.repos} hint="With at least one review" />
-        <StatCard label="Helpful rate" value={helpful.value} hint={helpful.hint} />
+        <StatCard
+          label="Helpful rate"
+          value={helpful.value}
+          hint={helpful.hint}
+          className="col-span-2 lg:col-span-1"
+        />
       </div>
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <ReviewsChart data={reviewsPerDay} />
         </div>
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <BreakdownCard
             title="Issues by severity"
             rows={SEVERITIES.map((s) => ({
@@ -107,7 +112,7 @@ function ReviewsSection({ reviews, filtered, onClear }) {
 }
 
 /** Headline numbers, charts, and the filterable review history. */
-export default function Dashboard({ title = 'Dashboard' }) {
+export default function Dashboard({ title = 'Dashboard', demo = false }) {
   useDocumentTitle(title);
   const [params, setParams] = useSearchParams();
   const page = toPage(params.get('page'));
@@ -133,8 +138,21 @@ export default function Dashboard({ title = 'Dashboard' }) {
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="sr-only">{title}</h1>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 pb-2 pt-4 sm:pt-8">
+        <div className="space-y-2">
+          <p className="glass inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs text-ink-2">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+            {demo ? 'Public demo repository' : 'Your repositories'}
+          </p>
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
+          <p className="max-w-xl text-ink-2">
+            {demo
+              ? 'Real reviews AutoReviewer left on a public sandbox repository.'
+              : 'Every review AutoReviewer has left on your repositories.'}
+          </p>
+        </div>
+      </header>
 
       {stats.error ? (
         <ErrorState error={stats.error} onRetry={stats.retry} />
@@ -144,9 +162,9 @@ export default function Dashboard({ title = 'Dashboard' }) {
         <LoadingState label="Loading statistics" />
       )}
 
-      <section aria-label="Reviews" className="rounded-lg border border-line bg-surface p-3 sm:p-4">
+      <section aria-label="Reviews" className="glass rounded-3xl p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-lg font-semibold">Review history</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Review history</h2>
           <Filters
             repos={stats.data?.repos ?? []}
             repo={repo}
@@ -154,7 +172,7 @@ export default function Dashboard({ title = 'Dashboard' }) {
             onChange={(changes) => update({ ...changes, page: '1' })}
           />
         </div>
-        <div className="mt-2">
+        <div className="mt-4">
           <ReviewsSection
             reviews={reviews}
             filtered={Boolean(repo || severity)}

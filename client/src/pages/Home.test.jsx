@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import App from '../App.jsx';
@@ -103,6 +103,9 @@ describe('routing', () => {
 
   it('links the dashboard header to the demo for visitors', async () => {
     renderAt('/privacy', visitor);
-    expect(await screen.findByRole('link', { name: 'Demo' })).toHaveAttribute('href', '/demo');
+    for (const nav of ['Main', 'Pages']) {
+      const links = within(await screen.findByRole('navigation', { name: nav }));
+      expect(links.getByRole('link', { name: 'Demo' })).toHaveAttribute('href', '/demo');
+    }
   });
 });

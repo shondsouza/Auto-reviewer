@@ -128,7 +128,7 @@ The dashboard shows totals, reviews per day, issues by severity and category, an
 
 Landing page notes:
 
-- **Photos** come from Unsplash (free licence) and are listed, with photographer credits, in `client/src/content/credits.js`; the footer credits them. The CSP allows images from `https://images.unsplash.com` only, besides the site itself and GitHub avatars. `client/public/hero-preload.js` preloads the hero photo on `/` (an external file, because the CSP forbids inline scripts); a test keeps its URLs in step with the page.
+- **Photos** come from Unsplash (free licence) and are listed, with photographer credits, in `client/src/content/credits.js` (the Unsplash licence does not require on-page credit, so the footer does not show them). The CSP allows images from `https://images.unsplash.com` only, besides the site itself and GitHub avatars. `client/public/hero-preload.js` preloads the hero photo on `/` (an external file, because the CSP forbids inline scripts); a test keeps its URLs in step with the page.
 - **Numbers** on the page are real: the proof strip is live from `/api/stats` (skeletons while the API wakes, a plain "unavailable" message if it fails, never a made-up number), and the engineering facts in `client/src/content/landing.js` record where each came from. Update them when they change.
 - **Images in `client/public/`:** `dashboard-preview*.webp` is a screenshot of the real `/demo` page, `og.png` is the 1200×630 social preview.
 - **Preview against the live API:** `API_ORIGIN=https://pr-sentinel-server.onrender.com npm --prefix client run preview` serves the production build on http://localhost:4173 with logged-out demo data (sign-in does not work there: the session cookie belongs to the remote host).

@@ -7,7 +7,9 @@ const NOTICES = {
   cancelled: 'Sign-in was cancelled.',
 };
 
-const bar = 'border-b border-line px-4 py-2 text-center text-sm';
+// A soft pill under the floating header; wraps to a rounded box on narrow screens.
+const bar =
+  'mx-auto mt-3 w-fit max-w-[calc(100%-2rem)] rounded-2xl border border-white/10 px-4 py-2 text-center text-sm backdrop-blur-md sm:rounded-full';
 
 /** The alert shown after a failed or cancelled sign-in (the server redirects to "/?login=..."). */
 export function LoginNotice() {
@@ -15,7 +17,7 @@ export function LoginNotice() {
   const loginResult = NOTICES[params.get('login')];
   if (!loginResult) return null;
   return (
-    <p role="alert" className={`${bar} bg-crit-bg text-crit-fg`}>
+    <p role="alert" className={`${bar} bg-crit-bg/80 text-crit-fg`}>
       {loginResult}
     </p>
   );
@@ -30,7 +32,7 @@ export default function AccountNotices({ me, returnTo }) {
     <>
       <LoginNotice />
       {me && !me.user && (
-        <p className={`${bar} bg-info-bg text-info-fg`}>
+        <p className={`${bar} bg-info-bg/70 text-info-fg`}>
           <strong>Demo data.</strong> You are looking at reviews of a public demo repository.
           {me.authEnabled && (
             <>
@@ -44,7 +46,7 @@ export default function AccountNotices({ me, returnTo }) {
         </p>
       )}
       {me?.user && me.repoCount === 0 && (
-        <p className={`${bar} bg-info-bg text-info-fg`}>
+        <p className={`${bar} bg-info-bg/70 text-info-fg`}>
           AutoReviewer is not installed on any of your repositories yet.{' '}
           <a className="underline" href={INSTALL_URL} target="_blank" rel="noopener noreferrer">
             Install it on a repository
@@ -53,13 +55,13 @@ export default function AccountNotices({ me, returnTo }) {
         </p>
       )}
       {me?.user && me.accessDegraded && (
-        <p role="status" className={`${bar} bg-warn-bg text-warn-fg`}>
+        <p role="status" className={`${bar} bg-warn-bg/80 text-warn-fg`}>
           GitHub could not be reached to check your repositories, so only demo data is shown for
           now.
         </p>
       )}
       {me?.user && me.accessTruncated && (
-        <p role="status" className={`${bar} bg-warn-bg text-warn-fg`}>
+        <p role="status" className={`${bar} bg-warn-bg/80 text-warn-fg`}>
           You can access a very large number of repositories; only the first 1,000 are included.
         </p>
       )}

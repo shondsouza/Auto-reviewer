@@ -2,11 +2,11 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { CREDITS } from '../content/credits.js';
 import { ENGINEERING, FAQ } from '../content/landing.js';
 import { INSTALL_URL, SOURCE_URL } from '../lib/links.js';
 import { mockApi, sampleStats } from '../test/mockApi.js';
 import Landing from './Landing.jsx';
+import { PHOTOS } from '../content/credits.js';
 
 const visitor = { authEnabled: true, user: null };
 
@@ -142,28 +142,37 @@ describe('Landing', () => {
     expect(screen.queryByRole('navigation', { name: 'Mobile' })).toBeNull();
   });
 
-  it('loads only the hero image eagerly, and every image from this site or Unsplash', () => {
+  it('loads only the hero photo eagerly, and every image from this site or Unsplash', () => {
     const { container } = renderLanding();
     const imgs = [...container.querySelectorAll('img')];
     const eager = imgs.filter((i) => i.getAttribute('loading') !== 'lazy');
     expect(eager).toHaveLength(1);
     expect(eager[0]).toHaveAttribute('fetchpriority', 'high');
+    expect(eager[0].getAttribute('src')).toContain(PHOTOS.hero.id);
     for (const img of imgs) {
       expect(img.getAttribute('src')).toMatch(/^(\/|https:\/\/images\.unsplash\.com\/)/);
       expect(img).toHaveAttribute('alt');
     }
   });
 
-  it('credits every Unsplash photographer in the footer', () => {
+  it('shows the big AutoReviewer wordmark in the footer, hidden from screen readers', () => {
     renderLanding();
     const footer = screen.getByRole('contentinfo');
-    for (const c of CREDITS) {
-      expect(footer).toHaveTextContent(`by ${c.author} on Unsplash`);
-      expect(within(footer).getByRole('link', { name: new RegExp(c.what) })).toHaveAttribute(
-        'href',
-        c.page,
-      );
-    }
+    const mark = [...footer.querySelectorAll('[aria-hidden="true"]')].find(
+      (el) => el.textContent === 'AutoReviewer',
+    );
+    expect(mark).toBeDefined();
+    expect(within(footer).getByRole('link', { name: /install free on github/i })).toHaveAttribute(
+      'href',
+      INSTALL_URL,
+    );
+  });
+
+  it('shows no photo credits in the footer', () => {
+    renderLanding();
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).not.toHaveTextContent(/unsplash/i);
+    expect(within(footer).queryByRole('heading', { name: /photos/i })).toBeNull();
     expect(within(footer).getByRole('link', { name: /report a bug/i })).toHaveAttribute(
       'href',
       `${SOURCE_URL}/issues/new/choose`,

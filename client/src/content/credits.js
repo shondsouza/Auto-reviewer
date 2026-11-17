@@ -1,15 +1,15 @@
 /**
- * Unsplash photos used on the landing page, with the credit shown in the footer. Each one was
+ * Unsplash photos used on the landing page, with each photographer recorded here. Each one was
  * checked on its photo page as a free photo under the Unsplash License. `id` is the CDN image
  * id (images.unsplash.com/<id>); `page` is the photo's page on unsplash.com.
  */
 export const PHOTOS = {
   hero: {
-    id: 'photo-1461749280684-dccba630e2f6',
+    id: 'photo-1483347756197-71ef80e95f73',
     alt: '',
-    what: 'Code on a dark monitor',
-    author: 'Ilya Pavlov',
-    page: 'https://unsplash.com/photos/monitor-showing-java-programming-OqtafYT5kTw',
+    what: 'Green aurora over a dark pine treeline',
+    author: 'Vincent Guth',
+    page: 'https://unsplash.com/photos/silhouette-of-trees-near-aurora-borealis-at-night-62V7ntlKgL8',
   },
   problem: {
     id: 'photo-1607799279861-4dd421887fb3',
@@ -34,12 +34,10 @@ export const PHOTOS = {
   },
 };
 
-export const CREDITS = Object.values(PHOTOS);
-
 const WIDTHS = [640, 1024, 1600];
 
-/** Quality of the hero photo (lower: it is the largest paint, and sits under a dark overlay). */
-export const HERO_QUALITY = 45;
+/** Quality of the hero photo: it is shown almost as-is, but it is soft sky, so 55 is enough. */
+export const HERO_QUALITY = 55;
 
 /**
  * A sized Unsplash CDN URL. Every photo sits under a dark overlay of 75% or more, so a lower

@@ -30,7 +30,7 @@ function Fact({ label, children }) {
 function FileList({ title, items, render }) {
   if (items.length === 0) return null;
   return (
-    <section className="rounded-lg border border-line bg-surface p-4">
+    <section className="glass rounded-3xl p-5">
       <h3 className="text-sm font-medium text-ink-2">
         {title} ({items.length})
       </h3>
@@ -49,10 +49,12 @@ function Detail({ review: r }) {
     <div className="space-y-6">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold">{title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
           <StatusBadge status={r.status} />
           {r.demo && (
-            <span className="rounded-full bg-page px-2 py-0.5 text-xs text-ink-2">Demo</span>
+            <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-xs text-ink-2">
+              Demo
+            </span>
           )}
         </div>
         <p className="text-sm text-ink-2">
@@ -71,7 +73,7 @@ function Detail({ review: r }) {
         )}
       </header>
 
-      <dl className="grid grid-cols-2 gap-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-4 glass rounded-3xl p-5 sm:grid-cols-4">
         <Fact label="Commit">
           <code>{shortSha(r.headSha)}</code>
         </Fact>
@@ -83,7 +85,7 @@ function Detail({ review: r }) {
       </dl>
 
       {r.status === 'failed' && (
-        <p role="alert" className="rounded-lg bg-crit-bg p-4 text-sm text-crit-fg">
+        <p role="alert" className="rounded-3xl bg-crit-bg p-5 text-sm text-crit-fg">
           {describeFailure(r.error)}
         </p>
       )}

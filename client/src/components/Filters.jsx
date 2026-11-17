@@ -1,5 +1,6 @@
-const selectClass =
-  'rounded-md border border-line bg-surface min-h-9 px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-series';
+import { glassControl } from '../lib/ui.js';
+
+const selectClass = `${glassControl} min-h-10 px-4 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-series [&>option]:bg-surface`;
 
 /** Repo and severity filters, in one row above the table. */
 export default function Filters({ repos, repo, severity, onChange }) {
