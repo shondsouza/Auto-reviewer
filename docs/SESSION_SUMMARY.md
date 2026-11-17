@@ -141,3 +141,80 @@ Mistakes and caveats, stated plainly:
 - Render dashboard env vars (set by you): the same secrets for production.
 - GitHub App settings: webhook secret and private key.
 - `render.env.example` and `.env.example`: placeholders only. Never commit real values to them.
+
+---
+
+# Launch work, phases B to H (session of 2026-11-17)
+
+Status: **all phases are built, tested and committed locally. The push to production is blocked** on a missing GitHub token scope (section 9). Nothing from phases C to H is live yet. Phase B was already pushed earlier.
+
+No secret values appear in this section.
+
+## 7. What was done
+
+| Phase | Commit    | What it added                                                                                                                                                                                               |
+| ----- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B     | (pushed)  | GitHub login, opaque hashed sessions in MongoDB, per-repository data isolation, Vercel rewrites, demo mode for logged-out visitors.                                                                         |
+| C     | `c5141b8` | Privacy: private repos reviewed by Groq only (`ALLOW_GEMINI_FOR_PRIVATE_REPOS`), review retention TTL (`REVIEW_RETENTION_DAYS`, 90), deletion on uninstall or repo removal, `/privacy` page, safer logs.    |
+| D     | `7071d2d` | Quota protection: daily per-installation file cap and global Groq token budget, one notice per PR per day, opt-outs (`skip-sentinel` label, `[skip sentinel]`, drafts, bots), `REVIEWS_PAUSED` kill switch. |
+| E     | `ded6ac1` | Feedback and metrics: 👍/👎 line on each comment, reaction counts collected on PR close, helpful-rate card, `/admin` view (`ADMIN_GITHUB_LOGINS`), `installations` record.                                  |
+| F     | `271d510` | Reliability: structured failure logs (no code or secrets), `health-monitor` GitHub Actions workflow plus `check-health.js`, start-up redelivery tests.                                                      |
+| G     | `194796c` | Onboarding: `docs/BETA.md`, README "Install" section, two issue templates (bug report, bad review comment), GitHub App description text.                                                                    |
+| H     | `b6a9d28` | Final check: full test run, auth security review, three small fixes, QA report section 8, launch checklist (launch plan section 16).                                                                        |
+
+### Phase H detail
+
+- **Tests:** server 441/441 (three consecutive runs), client 103/103. ESLint and Prettier clean, client build succeeds, `npm audit --omit=dev` shows 0 vulnerabilities in both packages.
+- **Auth review passed** on CSRF on login, cookie flags, session expiry, logout invalidation, open redirect on the callback, cross-user data, token storage, revocation and the admin endpoint.
+- **Three Low findings, all fixed with tests:**
+  - H1: `/api/*` and `/auth/*` now send `Cache-Control: no-store` and `Vary: Cookie`.
+  - H2: signing in again deletes the browser's previous session.
+  - H3: the queue's `minIntervalMs` is measured from the real start of the previous task (this was a flaky test: 25 ms instead of 40 ms).
+- **Accepted or deferred:** H4 (session lookup runs before the rate limiter, cheap indexed lookup), H5 (rate-limit key behind the Vercel proxy, to verify in production), H6 (demo repo visibility).
+
+## 8. Current state
+
+- Local `main` was fast-forwarded to `launch-phase-c` and is **6 commits ahead of `origin/main`**. Branch `launch-phase-c` points at the same commit.
+- Production (Render, Vercel) still runs phase B. Reviews and the dashboard keep working as before.
+- Not tested in production: the real login round trip, cookies through the Vercel rewrite, the `installation` webhooks, uninstall deletion on real data, the health-monitor workflow, the issue templates as rendered by GitHub, and a real quota exhaustion against Groq.
+
+## 9. The blocker
+
+`git push origin main` was rejected by GitHub: _refusing to allow an OAuth App to create or update workflow `.github/workflows/health-monitor.yml` without `workflow` scope_. The `gh` token has `codespace`, `delete_repo`, `gist`, `read:org` and `repo`, but not `workflow`.
+
+Fix (needs a browser approval, so you run it): `! gh auth refresh -h github.com -s workflow`, then ask me to push.
+
+## 10. What still needs to be done
+
+You confirmed the pre-push steps (GitHub App events, `ADMIN_GITHUB_LOGINS` on Render) are done. In order:
+
+1. Run the `gh auth refresh` command above.
+2. Push `main` (I do this). Wait for Render and Vercel to redeploy.
+3. Check `/health` says `"status":"ok"`, the dashboard loads logged out with demo data, and `/privacy` loads.
+4. Sign in, confirm you see only your repositories, sign out, confirm the old cookie is dead. Check `curl -sI https://autoreviewerapp-mu.vercel.app/api/me` shows `cache-control: no-store`.
+5. Rate-limit key: follow README "Check it"; set `TRUST_PROXY_HOPS=2` on Render if visitors share one bucket.
+6. Review path: open a PR in the sandbox (review arrives with the 👍/👎 line), a draft PR and a `[skip sentinel]` PR (neither reviewed); close a PR after reacting and check the helpful rate.
+7. Deletion: remove one repository from your installation and confirm its reviews disappear.
+8. Admin: `/admin` loads as you and shows a 404 page in a private window.
+9. Monitoring: run the `health-monitor` workflow once by hand in the Actions tab; optionally set the `HEALTH_URL` variable.
+10. Optional kill-switch drill: `REVIEWS_PAUSED=true`, push, confirm nothing is reviewed, unset it.
+11. Make `shondsouza/pr-sentinel-sandbox` public, or accept that its reviews (listed in `PUBLIC_DEMO_REPOS`) are shown to everyone.
+12. Paste the App description from the end of `docs/BETA.md` into the GitHub App settings; set the homepage to the dashboard and the privacy URL to `/privacy`.
+13. **Last:** switch the App to "Any account" (Advanced, Make public). Then install from a second account if you have one and confirm it cannot see your reviews.
+
+Rollback after step 13: set `REVIEWS_PAUSED=true` (stops reviews) or make the App private again (stops new installs). Neither loses data.
+
+## 11. Known limitations that remain
+
+- The review queue is in memory; a restart loses queued jobs (a durable queue needs Redis, which is not free).
+- Free-tier LLM limits: roughly 100 files a day on Groq in total, 10 files a day per installation, at most 10 files per PR.
+- A webhook arriving while Render is asleep (about 30 s cold start) can time out; start-up redelivery recovers it, and the health-monitor ping (every 10 minutes) avoids the sleep.
+- Reactions added after a PR closes, or on PRs never closed, are not counted.
+- Deferred QA items: F5 (duplicate comments across commits), F9 (bundle size), F13 (multiple CORS origins).
+
+## 12. Where to read more
+
+- `docs/LAUNCH_PLAN.md`: plan, decisions, schema, endpoints, env variables, risks, launch checklist (section 16).
+- `docs/QA_REPORT.md`: production QA (2026-11-16) and the Phase H section 8.
+- `docs/BETA.md`: user-facing beta guide and the App description text.
+- `README.md`: setup, privacy, monitoring, limits, install.
