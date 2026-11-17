@@ -1,6 +1,7 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { connectDb, disconnectDb } from '../../src/store/index.js';
 import { Review } from '../../src/store/reviewModel.js';
+import { Usage } from '../../src/store/usageModel.js';
 import { Session } from '../../src/store/sessionModel.js';
 
 /**
@@ -14,7 +15,10 @@ export async function startTestDb() {
   await connectDb(uri);
   return {
     uri,
-    clear: () => Promise.all([Review.deleteMany({}), Session.deleteMany({})]).then(() => undefined),
+    clear: () =>
+      Promise.all([Review.deleteMany({}), Session.deleteMany({}), Usage.deleteMany({})]).then(
+        () => undefined,
+      ),
     async stop() {
       await disconnectDb();
       await server.stop();

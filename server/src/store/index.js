@@ -6,6 +6,7 @@ export {
   findSession,
   saveSessionAccess,
 } from './sessionRepository.js';
+export { claimLimitNotice, reserveUsage, utcDay } from './usageRepository.js';
 export { connectDb, disconnectDb, isDbConnected } from './connection.js';
 export {
   backfillExpiry,

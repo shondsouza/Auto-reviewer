@@ -36,6 +36,12 @@ services:
         value: 'false'
       - key: REVIEW_RETENTION_DAYS
         value: '90'
+      - key: DAILY_FILES_PER_INSTALLATION
+        value: '10'
+      - key: DAILY_GROQ_TOKENS
+        value: '180000'
+      - key: REVIEWS_PAUSED # "true" = kill switch, review nothing
+        value: 'false'
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL

@@ -2,10 +2,18 @@ import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { getPullRequestFiles, postReview } from '../github/index.js';
 import { filterFiles, rankComments, reviewDiff } from '../reviewer/index.js';
-import { claimReview, completeReview, failReview } from '../store/index.js';
+import {
+  claimLimitNotice,
+  claimReview,
+  completeReview,
+  failReview,
+  reserveUsage,
+} from '../store/index.js';
 import { isAccessRemoved } from './accessChanges.js';
 import { reviewFilesWithinBudget } from './reviewFiles.js';
-import { FAILURE_NOTICE, buildSummary } from './summary.js';
+import { FAILURE_NOTICE, LIMIT_NOTICE, buildSummary } from './summary.js';
+
+const DAILY_LIMIT = 'daily_limit_reached';
 
 /**
  * @typedef {Object} ReviewOutcome
@@ -48,6 +56,49 @@ async function tryPostFailureNotice(job) {
   }
 }
 
+/** Rough token cost of reviewing one file: its diff (capped like the prompt) plus the fixed prompt. */
+const estimateTokens = (file) =>
+  Math.ceil(Math.min(file.patch?.length ?? 0, env.MAX_DIFF_CHARS) / 3) + 500;
+
+/**
+ * Review one file if today's quota allows it. Quota is reserved before the LLM is called, and a
+ * database problem counts as "no quota" so a broken counter can never mean unlimited use.
+ */
+async function reviewWithinQuota(job, file) {
+  const failed = (error) => ({ path: file.path, comments: [], provider: null, error });
+  try {
+    const reservation = await reserveUsage({
+      installationId: job.installationId,
+      estTokens: estimateTokens(file),
+      caps: {
+        installationFiles: env.DAILY_FILES_PER_INSTALLATION,
+        globalTokens: env.DAILY_GROQ_TOKENS,
+      },
+    });
+    if (!reservation.ok) {
+      logger.info(
+        { deliveryId: job.deliveryId, reason: reservation.reason },
+        'daily limit reached',
+      );
+      return failed(DAILY_LIMIT);
+    }
+  } catch (err) {
+    logger.error({ err, deliveryId: job.deliveryId }, 'could not check daily usage');
+    return failed('usage_unavailable');
+  }
+  return reviewDiff(file, { isPrivate: job.repoPrivate !== false });
+}
+
+/** Post the daily-limit notice, at most once per PR per day. Best effort. */
+async function tryPostLimitNotice(job) {
+  try {
+    if (!(await claimLimitNotice(job))) return;
+    await postReview({ ...job, body: LIMIT_NOTICE, comments: [] });
+  } catch (err) {
+    logger.error({ err, deliveryId: job.deliveryId }, 'could not post limit notice');
+  }
+}
+
 async function run(job, startedAt) {
   const files = await getPullRequestFiles(job);
   const { reviewable, skipped } = filterFiles(files);
@@ -62,8 +113,9 @@ async function run(job, startedAt) {
   }
 
   const results = await reviewFilesWithinBudget(reviewable, env.REVIEW_TIME_BUDGET_MS, (file) =>
-    reviewDiff(file, { isPrivate: job.repoPrivate !== false }),
+    reviewWithinQuota(job, file),
   );
+  const limited = results.some((r) => r.error === DAILY_LIMIT);
   const filesFailed = results.filter((r) => r.error).map((r) => ({ path: r.path, error: r.error }));
   const filesReviewed = results
     .filter((r) => !r.error)
@@ -72,8 +124,13 @@ async function run(job, startedAt) {
   const base = { filesReviewed, filesSkipped: skipped, filesFailed, providers };
 
   if (filesReviewed.length === 0) {
-    await tryPostFailureNotice(job);
-    return outcomeOf(startedAt, { ...base, status: 'failed', error: 'all_files_failed' });
+    if (limited) await tryPostLimitNotice(job);
+    else await tryPostFailureNotice(job);
+    return outcomeOf(startedAt, {
+      ...base,
+      status: 'failed',
+      error: limited ? DAILY_LIMIT : 'all_files_failed',
+    });
   }
 
   const allFindings = results.flatMap((r) => r.comments);
@@ -93,6 +150,7 @@ async function run(job, startedAt) {
     }),
     comments,
   });
+  if (limited) await tryPostLimitNotice(job);
   return outcomeOf(startedAt, {
     ...base,
     status: filesFailed.length > 0 ? 'partial' : 'completed',

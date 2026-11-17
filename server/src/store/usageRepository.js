@@ -1,0 +1,63 @@
+import { Usage } from './usageModel.js';
+
+const DUPLICATE_KEY = 11000;
+const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** UTC calendar day, "YYYY-MM-DD". */
+export const utcDay = (now = new Date()) => now.toISOString().slice(0, 10);
+
+/**
+ * Add to a counter only while it is under its limit. The filter and the increment are one
+ * atomic operation. When the filter fails on an existing document the upsert collides on _id,
+ * which is how "over the limit" shows up.
+ * @returns {Promise<boolean>} true when the increment was applied
+ */
+async function incrementWithin(id, field, amount, max, now) {
+  try {
+    await Usage.updateOne(
+      { _id: id, [field]: { $lte: max - amount } },
+      { $inc: { [field]: amount }, $setOnInsert: { expiresAt: new Date(now.getTime() + KEEP_MS) } },
+      { upsert: true },
+    );
+    return true;
+  } catch (err) {
+    if (err.code === DUPLICATE_KEY) return false;
+    throw err;
+  }
+}
+
+/**
+ * Reserve one file's worth of quota before it is sent to an LLM.
+ * @param {{ installationId: number, estTokens: number,
+ *   caps: { installationFiles: number, globalTokens: number }, now?: Date }} params
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'installation' | 'global' }>}
+ */
+export async function reserveUsage({ installationId, estTokens, caps, now = new Date() }) {
+  const day = utcDay(now);
+  const installationKey = `${day}:${installationId}`;
+  if (!(await incrementWithin(installationKey, 'files', 1, caps.installationFiles, now))) {
+    return { ok: false, reason: 'installation' };
+  }
+  if (!(await incrementWithin(`${day}:global`, 'tokens', estTokens, caps.globalTokens, now))) {
+    await Usage.updateOne({ _id: installationKey }, { $inc: { files: -1 } }); // give the file back
+    return { ok: false, reason: 'global' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Record that a "daily limit reached" notice was posted on a PR today.
+ * @returns {Promise<boolean>} true the first time per PR per day, false afterwards
+ */
+export async function claimLimitNotice({ repoId, prNumber, now = new Date() }) {
+  try {
+    await Usage.create({
+      _id: `${utcDay(now)}:notice:${repoId}:${prNumber}`,
+      expiresAt: new Date(now.getTime() + KEEP_MS),
+    });
+    return true;
+  } catch (err) {
+    if (err.code === DUPLICATE_KEY) return false;
+    throw err;
+  }
+}

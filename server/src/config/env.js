@@ -65,6 +65,15 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  // Quota protection (UTC day). The binding Groq limit is tokens per day (200k on the free tier),
+  // so the global cap is in estimated tokens; the per-installation cap is in files.
+  DAILY_FILES_PER_INSTALLATION: positiveInt(10),
+  DAILY_GROQ_TOKENS: positiveInt(180000),
+  // Kill switch: pull_request deliveries are answered "ignored" and nothing is reviewed.
+  REVIEWS_PAUSED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   // Reviews are deleted this many days after they were created.
   REVIEW_RETENTION_DAYS: positiveInt(90),
 });

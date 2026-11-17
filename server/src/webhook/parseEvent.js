@@ -15,7 +15,8 @@ const pullRequestPayload = z.object({
     title: z.string(),
     html_url: z.url(),
     draft: z.boolean().optional(),
-    user: z.object({ login: z.string() }),
+    labels: z.array(z.object({ name: z.string() })).default([]),
+    user: z.object({ login: z.string(), type: z.string().optional() }),
     head: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/i) }),
   }),
 });
@@ -31,7 +32,7 @@ const installationReposPayload = installationPayload.extend({
 });
 
 /** PR actions that mean "new code to review". Everything else is ignored. */
-const REVIEWABLE_ACTIONS = new Set(['opened', 'synchronize', 'reopened']);
+const REVIEWABLE_ACTIONS = new Set(['opened', 'synchronize', 'reopened', 'ready_for_review']);
 
 /**
  * Decide what to do with a verified webhook event.
@@ -53,6 +54,8 @@ export function parseEvent(eventName, deliveryId, payload) {
   if (!REVIEWABLE_ACTIONS.has(action)) return { ignored: 'unsupported_action' };
 
   const p = pullRequestPayload.parse(payload);
+  const optOut = optOutReason(p.pull_request);
+  if (optOut) return { ignored: optOut };
   return {
     job: {
       deliveryId,
@@ -90,4 +93,16 @@ function parseInstallationRepos(payload) {
     return { access: { type: 'repos_added', installationId, repoIds } };
   }
   return { ignored: 'unsupported_action' };
+}
+
+export const SKIP_LABEL = 'skip-sentinel';
+export const SKIP_TITLE_TAG = '[skip sentinel]';
+
+/** Why this PR should not be reviewed, decided from the webhook payload alone (no API call). */
+function optOutReason(pr) {
+  if (pr.draft) return 'draft';
+  if (pr.user.type === 'Bot' || pr.user.login.endsWith('[bot]')) return 'bot_author';
+  if (pr.labels.some((l) => l.name.toLowerCase() === SKIP_LABEL)) return 'skip_label';
+  if (pr.title.toLowerCase().includes(SKIP_TITLE_TAG)) return 'skip_title';
+  return null;
 }

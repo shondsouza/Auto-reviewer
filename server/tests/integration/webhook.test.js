@@ -95,15 +95,12 @@ describe('POST /webhooks/github', () => {
       expect(onReviewJob).not.toHaveBeenCalled();
     });
 
-    it.each(['closed', 'labeled', 'edited', 'ready_for_review'])(
-      'ignores the %s action with 200',
-      async (action) => {
-        const res = await postWebhook(app, { ...loadFixture('pull_request.opened'), action });
-        expect(res.status).toBe(200);
-        expect(res.body.reason).toBe('unsupported_action');
-        expect(onReviewJob).not.toHaveBeenCalled();
-      },
-    );
+    it.each(['closed', 'labeled', 'edited'])('ignores the %s action with 200', async (action) => {
+      const res = await postWebhook(app, { ...loadFixture('pull_request.opened'), action });
+      expect(res.status).toBe(200);
+      expect(res.body.reason).toBe('unsupported_action');
+      expect(onReviewJob).not.toHaveBeenCalled();
+    });
   });
 
   describe('duplicate deliveries', () => {

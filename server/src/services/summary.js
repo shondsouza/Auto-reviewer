@@ -1,6 +1,10 @@
 import { SEVERITIES } from '../config/constants.js';
 import { inlineCode } from '../lib/markdown.js';
 
+/** Posted once per PR per day when a daily review limit stops the review. */
+export const LIMIT_NOTICE =
+  '⏸️ **AutoReviewer:** the daily review limit was reached, so some or all files in this pull request were not reviewed. Reviews resume tomorrow (UTC); pushing a new commit then will trigger one.';
+
 const SKIP_LABELS = {
   deleted: 'deleted file',
   lock_file: 'lock file',

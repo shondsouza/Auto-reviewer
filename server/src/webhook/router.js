@@ -1,5 +1,6 @@
 import express, { Router } from 'express';
 import { ZodError } from 'zod';
+import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { applyAccessChange } from '../services/accessChanges.js';
 import { createDeliveryCache } from './deliveryCache.js';
@@ -11,10 +12,15 @@ import { verifySignature } from './verifySignature.js';
  * Order matters: verify signature -> route event -> validate payload -> dedupe -> 202.
  * Nothing slow happens here; GitHub gives up after 10 seconds.
  * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => void,
+ *   reviewsPaused?: boolean,
  *   onAccessChange?: (change: import('../services/accessChanges.js').AccessChange) => Promise<void> }} deps
  * @returns {import('express').Router}
  */
-export function createWebhookRouter({ onReviewJob, onAccessChange = applyAccessChange }) {
+export function createWebhookRouter({
+  onReviewJob,
+  onAccessChange = applyAccessChange,
+  reviewsPaused = env.REVIEWS_PAUSED,
+}) {
   const router = Router();
   const deliveries = createDeliveryCache();
 
@@ -72,6 +78,12 @@ export function createWebhookRouter({ onReviewJob, onAccessChange = applyAccessC
           .json({ error: { code: 'INTERNAL_ERROR', message: 'Could not process the event' } });
       }
       return res.json({ status: 'processed', type: result.access.type });
+    }
+
+    if (reviewsPaused) {
+      // Answered 200, so GitHub counts it delivered and will not replay it later.
+      logger.info({ deliveryId, repo: result.job.repo }, 'reviews paused, delivery ignored');
+      return res.json({ status: 'ignored', reason: 'paused' });
     }
 
     onReviewJob(result.job);

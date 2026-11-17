@@ -112,6 +112,12 @@ The dashboard has a plain-English `/privacy` page. In short:
 - **Retention:** each review gets an `expiresAt` date (`REVIEW_RETENTION_DAYS`, default 90) and MongoDB deletes it with a TTL index. Reviews saved before this existed are given one at start-up.
 - **Delete:** uninstalling the App (`installation.deleted`) deletes every review of that installation; removing a repository (`installation_repositories.removed`) deletes that repository's reviews. A review still running when this happens is not written back, and a queued job is skipped.
 
+## Limits and opt-outs
+
+- **Daily caps (UTC):** `DAILY_FILES_PER_INSTALLATION` (default 10 files) and a global `DAILY_GROQ_TOKENS` budget (default 180,000 estimated tokens, under Groq's 200,000/day). Counters live in MongoDB and are checked before each file is sent to an LLM, so a PR can be partly reviewed. When a cap stops a review the bot posts one short notice per PR per day.
+- **Skip a PR:** add the `skip-sentinel` label or put `[skip sentinel]` in the title. Draft PRs and PRs opened by bots are skipped too; a draft is reviewed when marked ready for review.
+- **Kill switch:** set `REVIEWS_PAUSED=true` on Render. Webhooks are answered `200 ignored` and nothing is reviewed; those deliveries count as delivered, so they are not replayed afterwards.
+
 ## What it deliberately does not do
 
 - It never approves or blocks a PR: it only posts `COMMENT` reviews.
