@@ -92,7 +92,7 @@ export function createReviewer({
         }
         failures.push(err.message);
         logger.warn(
-          { path, provider: name, err: err.message, detail: err.detail },
+          { path, provider: name, reason: err instanceof ProviderError ? err.message : err.name },
           'provider failed',
         );
       }

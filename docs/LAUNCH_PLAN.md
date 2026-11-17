@@ -1,6 +1,6 @@
 # AutoReviewer — Launch plan (safe for 10–30 beta users)
 
-Status: **Phases B to E built locally (C to E on branch `launch-phase-c`). Nothing pushed.** Phases F to H are not started.
+Status: **Phases B to F built locally (C to F on branch `launch-phase-c`). Nothing pushed.** Phases G and H are not started.
 
 Goal: today the dashboard shows every stored review to anyone. Before outside users install the App, a user must only ever see reviews for repositories they can access on GitHub, their data must be deletable, and one user must not be able to exhaust the free LLM quota for everyone.
 
@@ -148,7 +148,7 @@ Tests that prove it: user A cannot list, fetch by ID, filter to, or see in stats
 ## 7. Phase F — Reliability and monitoring
 
 - **`/health`** is already cheap (no database query, reads the connection state). It always answers 200 so Render does not restart-loop, so a monitor must check the body (`"status":"ok"`), not the status code.
-- **Monitor: a GitHub Actions scheduled workflow** in this repository that calls `/health`, and opens an issue (or comments on the open one) on failure. Free for a public repository and keeps everything in one place. Limits to know: scheduled runs can start late, and GitHub disables schedules in repositories with no activity for 60 days.
+- **Monitor: a GitHub Actions scheduled workflow** in this repository that calls `/health`, and opens an issue (or comments on the open one) on failure. Free for a public repository and keeps everything in one place. Limits to know: scheduled runs can start late, and GitHub disables schedules in repositories with no activity for 60 days. **Implemented:** `.github/workflows/health-monitor.yml` plus `server/scripts/check-health.js` (unit-tested; reads the body, retries to ride out a cold start). Both schedules are documented in the README and the workflow; the default is every 10 minutes (keep-awake). Not yet run on GitHub: it needs pushing, and the `HEALTH_URL` variable is optional.
 - **Keep-awake trade-off:** a ping at least every 14 minutes keeps the Render instance awake, which removes the ~30 second cold start (and the webhook timeout it causes), and one always-on service fits within Render's 750 free hours per month. A slower ping only monitors. I will give you both schedules and you pick.
 - **Structured error logs** for every failed review: installation ID, repository ID, reason code. No code, no secrets.
 - **Start-up redelivery test:** simulate a delivery GitHub marked as failed and prove the redelivered webhook is processed into a review.

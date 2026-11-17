@@ -11,6 +11,7 @@ import {
 } from '../store/index.js';
 import { isAccessRemoved } from './accessChanges.js';
 import { reviewFilesWithinBudget } from './reviewFiles.js';
+import { logFileFailures, logReviewFailed, safeError } from './failureLog.js';
 import { FAILURE_NOTICE, LIMIT_NOTICE, buildSummary } from './summary.js';
 
 const DAILY_LIMIT = 'daily_limit_reached';
@@ -52,7 +53,10 @@ async function tryPostFailureNotice(job) {
   try {
     await postReview({ ...job, body: FAILURE_NOTICE, comments: [] });
   } catch (err) {
-    logger.error({ err, deliveryId: job.deliveryId }, 'could not post failure notice');
+    logger.error(
+      { ...safeError(err), deliveryId: job.deliveryId },
+      'could not post failure notice',
+    );
   }
 }
 
@@ -83,7 +87,7 @@ async function reviewWithinQuota(job, file) {
       return failed(DAILY_LIMIT);
     }
   } catch (err) {
-    logger.error({ err, deliveryId: job.deliveryId }, 'could not check daily usage');
+    logger.error({ ...safeError(err), deliveryId: job.deliveryId }, 'could not check daily usage');
     return failed('usage_unavailable');
   }
   return reviewDiff(file, { isPrivate: job.repoPrivate !== false });
@@ -95,7 +99,7 @@ async function tryPostLimitNotice(job) {
     if (!(await claimLimitNotice(job))) return;
     await postReview({ ...job, body: LIMIT_NOTICE, comments: [] });
   } catch (err) {
-    logger.error({ err, deliveryId: job.deliveryId }, 'could not post limit notice');
+    logger.error({ ...safeError(err), deliveryId: job.deliveryId }, 'could not post limit notice');
   }
 }
 
@@ -165,7 +169,7 @@ async function runSafely(job, startedAt, where) {
   try {
     return await run(job, startedAt);
   } catch (err) {
-    logger.error({ ...where, err }, 'review failed');
+    logger.error({ ...where, ...safeError(err) }, 'review pipeline threw');
     await tryPostFailureNotice(job);
     return outcomeOf(startedAt, {
       status: 'failed',
@@ -181,7 +185,7 @@ async function persist(reviewId, outcome, where) {
       ? failReview(reviewId, outcome)
       : completeReview(reviewId, outcome));
   } catch (err) {
-    logger.error({ ...where, err }, 'could not save review outcome');
+    logger.error({ ...where, ...safeError(err) }, 'could not save review outcome');
   }
 }
 
@@ -213,7 +217,8 @@ export async function reviewPullRequest(job) {
     reviewId = await claimReview(job, { retentionDays: env.REVIEW_RETENTION_DAYS });
   } catch (err) {
     // Without the DB we cannot guarantee "never review a commit twice", so do not review.
-    logger.error({ ...where, err }, 'could not claim review (database unavailable?)');
+    logger.error({ ...where, ...safeError(err) }, 'could not claim review (database unavailable?)');
+    logReviewFailed(job, 'database_unavailable');
     await tryPostFailureNotice(job);
     return outcomeOf(startedAt, { status: 'failed', error: 'database_unavailable' });
   }
@@ -224,6 +229,8 @@ export async function reviewPullRequest(job) {
 
   logger.info({ ...where, reviewId }, 'review started');
   const outcome = await runSafely(job, startedAt, where);
+  if (outcome.status === 'failed') logReviewFailed(job, outcome.error);
+  logFileFailures(job, outcome.filesFailed);
   await persist(reviewId, outcome, where);
   logger.info(
     { ...where, status: outcome.status, comments: outcome.comments.length, ms: outcome.durationMs },

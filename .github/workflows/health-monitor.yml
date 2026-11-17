@@ -1,0 +1,69 @@
+name: Health monitor
+
+# Calls the API's /health endpoint and keeps one GitHub issue in sync with the result.
+# /health always answers HTTP 200 (so Render never restart-loops), so the script checks the
+# body: {"status":"ok"}. "degraded" (database down) counts as a failure.
+#
+# Pick ONE schedule:
+#   */10 * * * *   Keeps the Render free instance awake (it sleeps after 15 idle minutes), which
+#                  removes the ~30 s cold start and the webhook timeouts it causes. One always-on
+#                  service fits within Render's 750 free instance-hours per month.
+#   17 */6 * * *   Monitor only: a check every 6 hours. The instance still sleeps in between.
+#
+# Limits of GitHub schedules: runs can start several minutes late, and GitHub disables scheduled
+# workflows in a repository with no activity for 60 days (re-enable them in the Actions tab).
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: health-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Set the repository variable HEALTH_URL (Settings > Secrets and variables > Actions >
+      # Variables) to change the target; the fallback is the production API.
+      HEALTH_URL: ${{ vars.HEALTH_URL || 'https://pr-sentinel-server.onrender.com/health' }}
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_TITLE: AutoReviewer health check failing
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check /health
+        id: health
+        continue-on-error: true
+        run: node server/scripts/check-health.js | tee result.txt
+
+      - name: Sync the monitoring issue
+        run: |
+          set -euo pipefail
+          existing=$(gh issue list --state open --label monitoring --search "$ISSUE_TITLE in:title" \
+            --json number --jq '.[0].number // empty')
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "${{ steps.health.outcome }}" = "success" ]; then
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "Recovered: the health check passes again ($run_url)."
+            fi
+          else
+            reason=$(head -c 200 result.txt)
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "Still failing: ${reason} ($run_url)"
+            else
+              gh label create monitoring --description "Automated uptime monitoring" --color D93F0B 2>/dev/null || true
+              gh issue create --title "$ISSUE_TITLE" --label monitoring \
+                --body "The scheduled check of \`$HEALTH_URL\` failed: ${reason}. Run: $run_url. This issue closes itself when the check passes again."
+            fi
+          fi
+
+      - name: Fail the run when unhealthy
+        if: steps.health.outcome != 'success'
+        run: exit 1
