@@ -20,3 +20,8 @@ npm-debug.log*
 .DS_Store
 .idea/
 .vscode/
+
+# E2E: saved GitHub session (a secret) and Playwright output
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/

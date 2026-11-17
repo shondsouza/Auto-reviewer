@@ -12,6 +12,8 @@
     "smee": "npm --prefix server run smee",
     "test": "npm --prefix server test && npm --prefix client test",
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
-    "format": "npm --prefix server run format && npm --prefix client run format"
+    "format": "npm --prefix server run format && npm --prefix client run format",
+    "e2e": "npm --prefix e2e test",
+    "e2e:login": "npm --prefix e2e run login"
   }
 }

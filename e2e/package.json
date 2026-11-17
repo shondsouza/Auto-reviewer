@@ -1,0 +1,13 @@
+{
+  "name": "autoreviewer-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Playwright end-to-end checks against a deployed AutoReviewer",
+  "scripts": {
+    "login": "node login.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}
