@@ -2,6 +2,7 @@ import { logger } from '../config/logger.js';
 import { listRecentDeliveries, redeliver } from '../github/index.js';
 
 const WINDOW_MS = 60 * 60 * 1000; // only deliveries from the last hour are worth recovering
+const RECOVERABLE_EVENTS = new Set(['pull_request', 'installation', 'installation_repositories']);
 const MAX_REDELIVERIES = 10;
 
 /** 2xx = handled. 4xx = our server rejected it on purpose (retrying cannot help). */
@@ -11,7 +12,7 @@ const isRetryable = (statusCode) =>
 /**
  * On a free host that sleeps, the first webhook after a nap can time out, and GitHub does not
  * retry by itself. At start-up, ask GitHub for this App's recent deliveries and request a
- * redelivery of the `pull_request` ones that failed. Safe to repeat: a commit is only ever
+ * redelivery of the `pull_request` and install/uninstall ones that failed. Safe to repeat: a commit is only ever
  * reviewed once (unique index), and a delivery that later succeeded is skipped here.
  * Never throws; recovery is best-effort.
  * @param {Date} [now] injectable for tests
@@ -20,7 +21,7 @@ const isRetryable = (statusCode) =>
 export async function recoverMissedDeliveries(now = new Date()) {
   try {
     const recent = (await listRecentDeliveries()).filter(
-      (d) => d.event === 'pull_request' && now - d.deliveredAt <= WINDOW_MS,
+      (d) => RECOVERABLE_EVENTS.has(d.event) && now - d.deliveredAt <= WINDOW_MS,
     );
     // A redelivery shares its guid with the original, so judge each guid by its best attempt.
     const handled = new Set(recent.filter((d) => !isRetryable(d.statusCode)).map((d) => d.guid));

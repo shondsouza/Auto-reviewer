@@ -74,7 +74,7 @@ These steps need your accounts, so they are yours to do.
    - Webhook URL: your smee.io channel while developing, `https://<your-render-service>.onrender.com/webhooks/github` in production.
    - Webhook secret: a long random string → `GITHUB_WEBHOOK_SECRET`.
    - Repository permissions: **Pull requests: Read and write**, Contents: Read-only, Metadata: Read-only.
-   - Subscribe to events: **Pull request**.
+   - Subscribe to events: **Pull request**, **Installation** and **Installation repositories** (the last two delete stored reviews when the App is uninstalled or a repository is removed).
    - After creating it, note the App ID → `GITHUB_APP_ID`, and generate a private key (`.pem`). Put it in `GITHUB_PRIVATE_KEY` on one line with each newline written as `\n`. Never commit the `.pem` (it is git-ignored).
 5. **Local webhooks**: open smee.io, start a channel, put its URL in `WEBHOOK_PROXY_URL`.
 
@@ -102,6 +102,15 @@ Optional: point a free uptime pinger at `/health` every 10 minutes to keep the s
 ## Dashboard
 
 `client/` is a React + Vite + Tailwind app that reads the server's read-only API (`GET /api/reviews`, `/api/reviews/:id`, `/api/stats`). It shows totals, reviews per day, issues by severity and category, and a filterable review history with a per-review detail page. Filters and the page number live in the URL, so a filtered view can be shared. It follows your OS light/dark setting.
+
+## Privacy and data handling
+
+The dashboard has a plain-English `/privacy` page. In short:
+
+- **Sent to the AI:** the path and diff of each reviewed file go to Groq, with Google Gemini as the fallback. **Private repositories go to Groq only**: if Groq fails, the file is reported as not reviewed. Set `ALLOW_GEMINI_FOR_PRIVATE_REPOS=true` to let private code fall back to Gemini (its free tier may use prompts to improve Google's products; check its terms first).
+- **Stored:** no diffs or source files. Per review: repository, PR number, title, link, author login, commit SHA, file paths, and the findings. Finding text is written by the model and can quote short pieces of the code. Logs never contain diff content.
+- **Retention:** each review gets an `expiresAt` date (`REVIEW_RETENTION_DAYS`, default 90) and MongoDB deletes it with a TTL index. Reviews saved before this existed are given one at start-up.
+- **Delete:** uninstalling the App (`installation.deleted`) deletes every review of that installation; removing a repository (`installation_repositories.removed`) deletes that repository's reviews. A review still running when this happens is not written back, and a queued job is skipped.
 
 ## What it deliberately does not do
 

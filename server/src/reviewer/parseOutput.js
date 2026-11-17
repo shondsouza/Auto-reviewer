@@ -14,8 +14,9 @@ export function parseLlmOutput(raw) {
   let json;
   try {
     json = JSON.parse(text);
-  } catch (err) {
-    return { ok: false, problem: `not valid JSON (${err.message})` };
+  } catch {
+    // The parser's own message quotes a snippet of the model's text, which may quote code: keep it out of logs.
+    return { ok: false, problem: 'not valid JSON' };
   }
   const result = llmOutputSchema.safeParse(json);
   if (!result.success) {

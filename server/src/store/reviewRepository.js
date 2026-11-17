@@ -5,6 +5,7 @@ import { Review } from './reviewModel.js';
 // redeployed (the queue is in-memory), so another delivery may take it over.
 const STALE_CLAIM_MS = 10 * 60 * 1000;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const DUPLICATE_KEY = 11000;
 
 /** Fields copied from the webhook job; also reset when a failed review is claimed again. */
@@ -62,13 +63,20 @@ export function scopeFilter(scope) {
  * Atomically claim (repo, PR, head SHA) for review.
  * The unique index makes the insert the lock: of two concurrent callers exactly one wins.
  * @param {import('../services/enqueueReview.js').ReviewJob} job
+ * @param {{ retentionDays?: number }} [options] the review is deleted that many days from now
  * @returns {Promise<string|null>} the review id, or null if this commit is already reviewed
  *   or being reviewed. A "failed" review, or an "in_progress" one older than 10 minutes
  *   (crashed process), can be claimed again.
  */
-export async function claimReview(job) {
+export async function claimReview(job, { retentionDays = 90 } = {}) {
+  const expiresAt = new Date(Date.now() + retentionDays * DAY_MS);
   try {
-    const doc = await Review.create({ ...identity(job), ...jobFields(job), status: 'in_progress' });
+    const doc = await Review.create({
+      ...identity(job),
+      ...jobFields(job),
+      status: 'in_progress',
+      expiresAt,
+    });
     return String(doc._id);
   } catch (err) {
     if (err.code !== DUPLICATE_KEY) throw err;
@@ -83,6 +91,7 @@ export async function claimReview(job) {
     {
       $set: {
         ...jobFields(job),
+        expiresAt,
         status: 'in_progress',
         providers: [],
         durationMs: 0,
@@ -260,4 +269,47 @@ export async function getReviewStats({ since, scope }) {
     perDay: result.perDay.map((d) => ({ date: d._id, count: d.n })),
     repos: result.repos.map((r) => r._id),
   };
+}
+
+/**
+ * Give reviews that have no expiry date one (their creation date plus the retention period).
+ * Runs at start-up for reviews saved before retention existed. Never moves an existing date.
+ * @param {number} retentionDays
+ * @returns {Promise<number>} how many reviews were updated
+ */
+export async function backfillExpiry(retentionDays) {
+  const { modifiedCount } = await Review.updateMany(
+    { expiresAt: { $exists: false } },
+    [
+      {
+        $set: {
+          expiresAt: { $dateAdd: { startDate: '$createdAt', unit: 'day', amount: retentionDays } },
+        },
+      },
+    ],
+    { updatePipeline: true },
+  );
+
+  return modifiedCount;
+}
+
+/**
+ * Delete every review of one installation (the App was uninstalled).
+ * @returns {Promise<number>} how many were deleted
+ */
+export async function deleteReviewsByInstallation(installationId) {
+  const { deletedCount } = await Review.deleteMany({ installationId });
+  return deletedCount;
+}
+
+/**
+ * Delete the reviews of repositories that were removed from an installation.
+ * @param {number} installationId
+ * @param {number[]} repoIds
+ * @returns {Promise<number>} how many were deleted
+ */
+export async function deleteReviewsByRepoIds(installationId, repoIds) {
+  if (repoIds.length === 0) return 0;
+  const { deletedCount } = await Review.deleteMany({ installationId, repoId: { $in: repoIds } });
+  return deletedCount;
 }

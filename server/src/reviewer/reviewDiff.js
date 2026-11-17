@@ -20,12 +20,18 @@ class InvalidOutputError extends Error {}
  * own rate limit (spacing between requests) and retries 429/5xx/timeouts with backoff.
  * @param {{
  *   providers: import('./providers/gemini.js').Provider[],   tried in order
+ *   privateProviders?: string[],   names allowed to see a private repository's code (default: all)
  *   maxCommentsPerFile: number,
  *   queueOptions?: Partial<Parameters<typeof createQueue>[0]>
  * }} options
- * @returns {(fileDiff: import('../github/files.js').FileDiff) => Promise<FileReviewResult>}
+ * @returns {(fileDiff: import('../github/files.js').FileDiff, options?: { isPrivate?: boolean }) => Promise<FileReviewResult>}
  */
-export function createReviewer({ providers, maxCommentsPerFile, queueOptions = {} }) {
+export function createReviewer({
+  providers,
+  maxCommentsPerFile,
+  privateProviders,
+  queueOptions = {},
+}) {
   const lanes = providers.map((provider) => ({
     provider,
     queue: createQueue({ name: provider.name, isRetryable, ...queueOptions }),
@@ -47,7 +53,7 @@ export function createReviewer({ providers, maxCommentsPerFile, queueOptions = {
     throw new InvalidOutputError(parsed.problem);
   }
 
-  return async function reviewDiff(fileDiff) {
+  return async function reviewDiff(fileDiff, { isPrivate = false } = {}) {
     const { path, addedLines } = fileDiff;
     const result = (fields) => ({ path, comments: [], provider: null, error: null, ...fields });
 
@@ -56,7 +62,14 @@ export function createReviewer({ providers, maxCommentsPerFile, queueOptions = {
     const messages = buildMessages(fileDiff, { maxComments: maxCommentsPerFile });
     const failures = [];
 
-    for (const lane of lanes) {
+    // A private repository's code only goes to providers the operator approved for it. If a
+    // provider is not approved it is never called, even when the approved one has failed.
+    const allowed =
+      isPrivate && privateProviders
+        ? lanes.filter((l) => privateProviders.includes(l.provider.name))
+        : lanes;
+
+    for (const lane of allowed) {
       const name = lane.provider.name;
       try {
         const raw = await askProvider(lane, messages);
@@ -86,7 +99,12 @@ export function createReviewer({ providers, maxCommentsPerFile, queueOptions = {
     }
 
     logger.error({ path, failures }, 'dropping file review: all providers failed');
-    return result({ error: `all_providers_failed: ${failures.join('; ')}` });
+    return result({
+      error:
+        allowed.length < lanes.length
+          ? `private_repo_provider_failed: ${failures.join('; ')}`
+          : `all_providers_failed: ${failures.join('; ')}`,
+    });
   };
 }
 

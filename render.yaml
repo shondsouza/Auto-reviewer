@@ -32,6 +32,10 @@ services:
         sync: false
       - key: PUBLIC_DEMO_REPOS # owner/name, comma-separated
         sync: false
+      - key: ALLOW_GEMINI_FOR_PRIVATE_REPOS # "true" lets private code fall back to Gemini
+        value: 'false'
+      - key: REVIEW_RETENTION_DAYS
+        value: '90'
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL

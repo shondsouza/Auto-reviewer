@@ -24,9 +24,10 @@ let reviewer;
  * fallback), rate limiting, retries, output validation and line-number validation.
  * Never throws: on total failure it returns `{ comments: [], error }`.
  * @param {import('../github/files.js').FileDiff} fileDiff
+ * @param {{ isPrivate?: boolean }} [options] private repositories only use approved providers
  * @returns {Promise<import('./reviewDiff.js').FileReviewResult>}
  */
-export function reviewDiff(fileDiff) {
+export function reviewDiff(fileDiff, options) {
   reviewer ??= createReviewer({
     providers: [
       createGroqProvider({
@@ -41,8 +42,9 @@ export function reviewDiff(fileDiff) {
         timeoutMs: env.LLM_TIMEOUT_MS,
       }),
     ],
+    privateProviders: env.ALLOW_GEMINI_FOR_PRIVATE_REPOS ? ['groq', 'gemini'] : ['groq'],
     maxCommentsPerFile: env.MAX_COMMENTS_PER_FILE,
     queueOptions: { maxAttempts: env.LLM_MAX_ATTEMPTS, minIntervalMs: env.LLM_MIN_INTERVAL_MS },
   });
-  return reviewer(fileDiff);
+  return reviewer(fileDiff, options);
 }

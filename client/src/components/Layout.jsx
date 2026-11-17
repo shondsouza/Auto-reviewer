@@ -51,7 +51,13 @@ export default function Layout() {
         <Outlet />
       </main>
       <footer className="border-t border-line py-4 text-center text-xs text-ink-3">
-        Reviews are AI-generated. Verify before acting.
+        Reviews are AI-generated. Verify before acting.{' '}
+        <Link
+          to="/privacy"
+          className="underline hover:text-ink focus-visible:outline-2 focus-visible:outline-series"
+        >
+          Privacy
+        </Link>
       </footer>
     </div>
   );

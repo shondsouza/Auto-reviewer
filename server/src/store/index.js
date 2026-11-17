@@ -8,8 +8,11 @@ export {
 } from './sessionRepository.js';
 export { connectDb, disconnectDb, isDbConnected } from './connection.js';
 export {
+  backfillExpiry,
   claimReview,
   completeReview,
+  deleteReviewsByInstallation,
+  deleteReviewsByRepoIds,
   failReview,
   findReviewById,
   findReviews,

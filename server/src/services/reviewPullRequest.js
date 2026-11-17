@@ -1,8 +1,9 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { getPullRequestFiles, postReview } from '../github/index.js';
-import { filterFiles, rankComments } from '../reviewer/index.js';
+import { filterFiles, rankComments, reviewDiff } from '../reviewer/index.js';
 import { claimReview, completeReview, failReview } from '../store/index.js';
+import { isAccessRemoved } from './accessChanges.js';
 import { reviewFilesWithinBudget } from './reviewFiles.js';
 import { FAILURE_NOTICE, buildSummary } from './summary.js';
 
@@ -60,7 +61,9 @@ async function run(job, startedAt) {
     return outcomeOf(startedAt, { filesSkipped: skipped });
   }
 
-  const results = await reviewFilesWithinBudget(reviewable, env.REVIEW_TIME_BUDGET_MS);
+  const results = await reviewFilesWithinBudget(reviewable, env.REVIEW_TIME_BUDGET_MS, (file) =>
+    reviewDiff(file, { isPrivate: job.repoPrivate !== false }),
+  );
   const filesFailed = results.filter((r) => r.error).map((r) => ({ path: r.path, error: r.error }));
   const filesReviewed = results
     .filter((r) => !r.error)
@@ -140,9 +143,16 @@ export async function reviewPullRequest(job) {
     sha: job.headSha,
   };
 
+  // The App was uninstalled while this job waited in the queue: storing a review now would
+  // bring back data that was just deleted.
+  if (isAccessRemoved(job)) {
+    logger.info(where, 'installation or repository was removed, skipping');
+    return outcomeOf(startedAt, { status: 'skipped' });
+  }
+
   let reviewId;
   try {
-    reviewId = await claimReview(job);
+    reviewId = await claimReview(job, { retentionDays: env.REVIEW_RETENTION_DAYS });
   } catch (err) {
     // Without the DB we cannot guarantee "never review a commit twice", so do not review.
     logger.error({ ...where, err }, 'could not claim review (database unavailable?)');

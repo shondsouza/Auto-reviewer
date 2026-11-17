@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import { ZodError } from 'zod';
 import { logger } from '../config/logger.js';
+import { applyAccessChange } from '../services/accessChanges.js';
 import { createDeliveryCache } from './deliveryCache.js';
 import { parseEvent } from './parseEvent.js';
 import { verifySignature } from './verifySignature.js';
@@ -9,10 +10,11 @@ import { verifySignature } from './verifySignature.js';
  * Express router for POST /webhooks/github.
  * Order matters: verify signature -> route event -> validate payload -> dedupe -> 202.
  * Nothing slow happens here; GitHub gives up after 10 seconds.
- * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => void }} deps
+ * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => void,
+ *   onAccessChange?: (change: import('../services/accessChanges.js').AccessChange) => Promise<void> }} deps
  * @returns {import('express').Router}
  */
-export function createWebhookRouter({ onReviewJob }) {
+export function createWebhookRouter({ onReviewJob, onAccessChange = applyAccessChange }) {
   const router = Router();
   const deliveries = createDeliveryCache();
 
@@ -53,6 +55,23 @@ export function createWebhookRouter({ onReviewJob }) {
     if (deliveries.isDuplicate(deliveryId)) {
       logger.info({ deliveryId }, 'webhook ignored: duplicate delivery');
       return res.json({ status: 'ignored', reason: 'duplicate_delivery' });
+    }
+
+    if ('access' in result) {
+      // Deleting is quick, so do it before answering: if the database is down GitHub sees a
+      // failed delivery, and start-up recovery asks for it again.
+      try {
+        await onAccessChange(result.access);
+      } catch (err) {
+        logger.error(
+          { err, deliveryId, type: result.access.type },
+          'could not apply access change',
+        );
+        return res
+          .status(500)
+          .json({ error: { code: 'INTERNAL_ERROR', message: 'Could not process the event' } });
+      }
+      return res.json({ status: 'processed', type: result.access.type });
     }
 
     onReviewJob(result.job);

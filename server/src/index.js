@@ -4,7 +4,7 @@ import { logger } from './config/logger.js';
 import { drainReviewQueue } from './services/enqueueReview.js';
 import { backfillRepoIds } from './services/backfillRepoIds.js';
 import { recoverMissedDeliveries } from './services/recoverDeliveries.js';
-import { connectDb, disconnectDb } from './store/index.js';
+import { backfillExpiry, connectDb, disconnectDb } from './store/index.js';
 
 const SHUTDOWN_DEADLINE_MS = 28_000; // Render kills the process 30 s after SIGTERM
 
@@ -27,6 +27,10 @@ try {
   process.exit(1);
 }
 logger.info('connected to MongoDB');
+// Reviews saved before retention existed get an expiry date; failure here must not stop start-up.
+backfillExpiry(env.REVIEW_RETENTION_DAYS).catch((err) =>
+  logger.warn({ err }, 'expiry backfill failed'),
+);
 
 const server = createApp().listen(env.PORT, () => {
   logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'AutoReviewer server listening');

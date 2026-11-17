@@ -1,0 +1,61 @@
+import { logger } from '../config/logger.js';
+import { deleteReviewsByInstallation, deleteReviewsByRepoIds } from '../store/index.js';
+
+/**
+ * Remembers what was uninstalled so a review that was already queued does not recreate data
+ * that was just deleted. Process-local on purpose: the review queue is in memory too, so a
+ * restart drops both. Entries are small numbers; they are cleared when access is granted again.
+ */
+const removedInstallations = new Set();
+const removedRepos = new Set();
+
+/** True when this installation or repository was uninstalled since the process started. */
+export function isAccessRemoved({ installationId, repoId }) {
+  return removedInstallations.has(installationId) || removedRepos.has(repoId);
+}
+
+/** Test helper: forget everything. */
+export function resetAccessChanges() {
+  removedInstallations.clear();
+  removedRepos.clear();
+}
+
+/**
+ * @typedef {{ type: 'installation_deleted', installationId: number }
+ *   | { type: 'repos_removed', installationId: number, repoIds: number[] }
+ *   | { type: 'installation_created', installationId: number }
+ *   | { type: 'repos_added', installationId: number, repoIds: number[] }} AccessChange
+ */
+
+/**
+ * Apply an install / uninstall event. Uninstalling deletes the stored reviews; installing
+ * again clears the "removed" memory so new reviews are accepted. Throws if the database fails,
+ * so the webhook answers 500 and GitHub's delivery is marked failed (and redelivered at start-up).
+ * @param {AccessChange} change
+ * @returns {Promise<void>}
+ */
+export async function applyAccessChange(change) {
+  switch (change.type) {
+    case 'installation_deleted': {
+      removedInstallations.add(change.installationId);
+      const deleted = await deleteReviewsByInstallation(change.installationId);
+      logger.info({ installationId: change.installationId, deleted }, 'installation removed');
+      break;
+    }
+    case 'repos_removed': {
+      for (const id of change.repoIds) removedRepos.add(id);
+      const deleted = await deleteReviewsByRepoIds(change.installationId, change.repoIds);
+      logger.info(
+        { installationId: change.installationId, repos: change.repoIds.length, deleted },
+        'repositories removed from installation',
+      );
+      break;
+    }
+    case 'installation_created':
+      removedInstallations.delete(change.installationId);
+      break;
+    case 'repos_added':
+      for (const id of change.repoIds) removedRepos.delete(id);
+      break;
+  }
+}

@@ -88,4 +88,16 @@ describe('App routing', () => {
       expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument(),
     );
   });
+
+  it('serves the privacy page and links to it from the footer', () => {
+    mockApi({ '/api/stats': { data: sampleStats() }, '/api/reviews': samplePage([]) });
+    render(
+      <MemoryRouter initialEntries={['/privacy']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: 'Privacy', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What is stored' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Privacy' })[0]).toHaveAttribute('href', '/privacy');
+  });
 });

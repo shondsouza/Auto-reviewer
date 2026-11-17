@@ -1,0 +1,114 @@
+import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
+
+const EXTERNAL = { target: '_blank', rel: 'noopener noreferrer' };
+const LINK = 'underline hover:text-ink focus-visible:outline-2 focus-visible:outline-series';
+
+function Section({ title, children }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** What AutoReviewer sends, stores and deletes, in plain English. */
+export default function Privacy() {
+  useDocumentTitle('Privacy');
+
+  return (
+    <article className="mx-auto max-w-3xl space-y-6 text-sm leading-relaxed text-ink-2">
+      <h1 className="text-2xl font-semibold text-ink">Privacy</h1>
+      <p>
+        AutoReviewer is a free, hobby-scale GitHub App. This page says what it does with your code
+        and your data. It is not legal advice and it is not a contract.
+      </p>
+
+      <Section title="What is sent to an AI provider">
+        <p>
+          When a pull request is opened or updated, AutoReviewer reads the changed files and sends,
+          for each file it reviews, the file path and the diff (the changed lines with a little
+          surrounding context) to a language model. Files such as lock files, build output and
+          binaries are skipped.
+        </p>
+        <p>
+          The provider is <strong>Groq</strong> first. If Groq fails, public repositories fall back
+          to <strong>Google Gemini</strong>. Private repositories are sent to Groq only, unless the
+          operator has turned on the Gemini fallback for private code. If Groq cannot review a
+          private file, the file is reported as not reviewed instead of being sent elsewhere.
+        </p>
+        <p>
+          These are free tiers, and a provider&apos;s free-tier terms can differ from its paid
+          terms, including what it may do with prompts. Read them before installing on code you care
+          about:{' '}
+          <a className={LINK} href="https://groq.com/privacy-policy" {...EXTERNAL}>
+            Groq privacy policy
+          </a>
+          ,{' '}
+          <a className={LINK} href="https://ai.google.dev/gemini-api/terms" {...EXTERNAL}>
+            Gemini API terms
+          </a>
+          .
+        </p>
+      </Section>
+
+      <Section title="What is stored">
+        <p>
+          AutoReviewer does <strong>not</strong> store your diffs or source files. For each review
+          it keeps: the repository name, pull request number, title and link, the author&apos;s
+          GitHub login, the commit SHA, the paths of the files it reviewed or skipped, and each
+          finding (file, line, severity, category, message and suggestion).
+        </p>
+        <p>
+          One caveat: the finding text is written by the AI and can quote short pieces of the code
+          it is commenting on. When you sign in, a session (your GitHub login, avatar and an
+          encrypted access token) is stored so you stay signed in. Data is stored in MongoDB Atlas.
+        </p>
+      </Section>
+
+      <Section title="Who can see it">
+        <p>
+          Signed-in users see only reviews for repositories they can access on GitHub. Signed-out
+          visitors see only the demo repositories. Nothing is sold or shared for advertising.
+        </p>
+      </Section>
+
+      <Section title="How long it is kept, and how to delete it">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Reviews are deleted automatically after the retention period (90 days by default).
+          </li>
+          <li>
+            <strong>Uninstall the App</strong> and every review of that installation is deleted.
+          </li>
+          <li>
+            <strong>Remove a repository</strong> from the App&apos;s repository list and its reviews
+            are deleted.
+          </li>
+          <li>
+            Signing out ends your session immediately. Revoking the App in your GitHub settings does
+            too.
+          </li>
+        </ul>
+        <p>
+          Comments the bot already posted on your pull requests stay on GitHub; delete them there if
+          you want them gone.
+        </p>
+      </Section>
+
+      <Section title="Questions">
+        <p>
+          Open an issue on the{' '}
+          <a
+            className={LINK}
+            href="https://github.com/shondsouza/Auto-reviewer/issues"
+            {...EXTERNAL}
+          >
+            project repository
+          </a>
+          .
+        </p>
+      </Section>
+    </article>
+  );
+}

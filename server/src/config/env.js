@@ -58,6 +58,15 @@ const schema = z.object({
   // How many proxies sit in front of this server. 1 = Render only. Behind the Vercel proxy
   // it may need to be 2 so the rate limiter sees the visitor, not Vercel (verify before changing).
   TRUST_PROXY_HOPS: positiveInt(1),
+
+  // Privacy. Private repositories are reviewed by Groq only unless this is "true"; Gemini's free
+  // tier may use prompts to improve Google's products, so sending private code there is opt-in.
+  ALLOW_GEMINI_FOR_PRIVATE_REPOS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  // Reviews are deleted this many days after they were created.
+  REVIEW_RETENTION_DAYS: positiveInt(90),
 });
 
 /**

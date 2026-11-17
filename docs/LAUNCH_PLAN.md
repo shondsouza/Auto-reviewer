@@ -1,6 +1,6 @@
 # AutoReviewer — Launch plan (safe for 10–30 beta users)
 
-Status: **Phase B built and committed locally (not pushed).** Phases C to H are not started.
+Status: **Phases B and C built (B committed locally; C uncommitted). Nothing pushed.** Phases D to H are not started.
 
 Goal: today the dashboard shows every stored review to anyone. Before outside users install the App, a user must only ever see reviews for repositories they can access on GitHub, their data must be deletable, and one user must not be able to exhaust the free LLM quota for everyone.
 

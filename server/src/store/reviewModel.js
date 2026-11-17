@@ -54,6 +54,9 @@ const reviewSchema = new Schema(
     totalFindings: { type: Number, default: 0 },
     githubReviewId: Number,
     error: String,
+    // When MongoDB deletes this review (retention). A date, not a TTL on createdAt, so changing
+    // REVIEW_RETENTION_DAYS never needs an index rebuild.
+    expiresAt: Date,
   },
   {
     timestamps: true,
@@ -70,5 +73,7 @@ reviewSchema.index({ createdAt: -1 });
 reviewSchema.index({ repoFullName: 1, createdAt: -1 });
 reviewSchema.index({ repoId: 1, createdAt: -1 });
 reviewSchema.index({ 'comments.severity': 1, createdAt: -1 });
+reviewSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+reviewSchema.index({ installationId: 1 });
 
 export const Review = mongoose.model('Review', reviewSchema);
