@@ -68,6 +68,8 @@ export function createAuthRouter({ authEnabled = envAuthEnabled, secureCookies }
       const { accessToken, expiresInSec } = await exchangeCode({ code, redirectUri });
       const user = await fetchUser(accessToken);
       const { id, expiresAt } = await startSession({ user, accessToken, expiresInSec });
+      // Signing in again replaces the old session instead of leaving it alive until it expires.
+      await endSession(parseCookies(req.headers.cookie)[SESSION_COOKIE]).catch(() => {});
       res.cookie(SESSION_COOKIE, id, sessionCookieOptions({ secure: secureCookies, expiresAt }));
       return res.redirect(safeReturnTo(Buffer.from(encodedReturnTo, 'base64url').toString('utf8')));
     } catch (err) {

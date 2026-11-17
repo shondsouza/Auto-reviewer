@@ -48,9 +48,17 @@ export function createApp({
   app.use(createWebhookRouter({ onReviewJob, onAccessChange, onFeedback, reviewsPaused }));
   const tooMany = (_req, res) =>
     res.status(429).json(errorBody('RATE_LIMITED', 'Too many requests, please try again later'));
+  // Everything under /auth and /api depends on who is asking and travels through the dashboard
+  // host's proxy, so no browser or CDN may store it or serve one person's answer to another.
+  const noStore = (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    res.vary('Cookie');
+    next();
+  };
   // Login endpoints call GitHub, so they get their own small limit per address.
   app.use(
     '/auth',
+    noStore,
     rateLimit({
       windowMs: API_WINDOW_MS,
       limit: 60,
@@ -62,6 +70,7 @@ export function createApp({
   );
   app.use(
     '/api',
+    noStore,
     createAccessMiddleware({ demoRepos, authEnabled }),
     rateLimit({
       windowMs: API_WINDOW_MS,

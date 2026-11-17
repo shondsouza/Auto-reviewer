@@ -40,12 +40,18 @@ export function createQueue({
   let closed = false;
   let idleWaiters = [];
 
-  // Reserve the next start time synchronously so concurrent runners cannot both claim the same slot.
+  // Claim a start slot. The claim (check + update) is synchronous, so concurrent runners cannot
+  // take the same slot. The gap is measured from when the previous task really started: a timer
+  // that fires late (busy event loop) pushes later starts back instead of shrinking the gap.
   async function waitForSlot() {
-    const now = Date.now();
-    const start = Math.max(now, nextStartAt);
-    nextStartAt = start + minIntervalMs;
-    if (start > now) await sleep(start - now);
+    for (;;) {
+      const now = Date.now();
+      if (now >= nextStartAt) {
+        nextStartAt = now + minIntervalMs;
+        return;
+      }
+      await sleep(nextStartAt - now);
+    }
   }
 
   async function runWithRetries(task) {

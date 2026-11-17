@@ -23,6 +23,7 @@ Hard rules carried over: $0 cost, no secrets typed or committed by Claude, no pr
 13. [Risks](#13-risks)
 14. [Manual steps you will need to do](#14-manual-steps-you-will-need-to-do)
 15. [Rollout order](#15-rollout-order)
+16. [Launch checklist](#16-launch-checklist-in-this-order)
 
 ## 1. Decisions I need from you
 
@@ -161,6 +162,8 @@ Tests that prove it: user A cannot list, fetch by ID, filter to, or see in stats
 
 ## 9. Phase H — Final check
 
+**Status: done locally** (results in section 8 of `docs/QA_REPORT.md`; three Low findings fixed). The production checks are in the launch checklist, section 16.
+
 Re-run the relevant QA checks plus the new ones (login, isolation, quotas, deletion, opt-outs); a security review of the auth code specifically (CSRF on login, cookie flags, session expiry, logout invalidation, open redirect on the callback, no cross-user data on any endpoint); update `docs/QA_REPORT.md` and the README test counts; hand you the ordered launch checklist.
 
 ## 10. Schema changes
@@ -238,6 +241,26 @@ In order; the exact values and screens come with each phase.
 ## 15. Rollout order
 
 Phases B to H are committed locally one at a time, each with all tests, lint, Prettier and build clean. Nothing is pushed until you say so. Because B changes how the client reaches the API, I recommend pushing B on its own first and verifying production before the rest.
+
+## 16. Launch checklist (in this order)
+
+Phase B is already live. Phases C to H are local commits on `launch-phase-c`. Each step says how to check it before moving on.
+
+1. **Demo repository.** Make `shondsouza/pr-sentinel-sandbox` public, or accept that its reviews are shown to everyone (`PUBLIC_DEMO_REPOS`).
+2. **GitHub App → Permissions & events.** Subscribe to `installation`, `installation_repositories` and `pull_request` (already on). `github_app_authorization` is sent automatically. Do this before the push so no uninstall is missed.
+3. **Render env vars (optional ones).** `ADMIN_GITHUB_LOGINS=<your login>`. Leave `ALLOW_GEMINI_FOR_PRIVATE_REPOS`, `DAILY_FILES_PER_INSTALLATION`, `DAILY_GROQ_TOKENS`, `REVIEW_RETENTION_DAYS` and `REVIEWS_PAUSED` unset to use the defaults.
+4. **Push.** Merge `launch-phase-c` into `main` and push. Wait for Render and Vercel to finish. Check: `/health` says `"status":"ok"`; the dashboard loads logged out and shows demo data; `/privacy` loads.
+5. **Login.** Sign in, confirm you see only your repositories, sign out, confirm the old cookie is dead (reload shows demo data). Check `curl -sI https://autoreviewerapp-mu.vercel.app/api/me` shows `cache-control: no-store`.
+6. **Rate-limit key.** Follow README "Check it"; set `TRUST_PROXY_HOPS=2` on Render if visitors share one bucket.
+7. **Review path.** Open a PR in the sandbox: review arrives, each comment ends with the 👍/👎 line. Open a draft PR and one with `[skip sentinel]`: neither is reviewed. Close a PR after reacting: the helpful rate appears.
+8. **Deletion.** Remove one repository from your installation: its reviews disappear from the dashboard. (Uninstalling fully deletes everything for that installation; only test that if you are happy to lose the demo history.)
+9. **Admin.** Open `/admin` as yourself (numbers load) and in a private window (404 page).
+10. **Monitoring.** In the repository's Actions tab, enable and run "health-monitor" once by hand; it should pass. Optionally set the `HEALTH_URL` variable.
+11. **Kill switch drill (optional).** Set `REVIEWS_PAUSED=true`, push to a PR, confirm nothing is reviewed, unset it.
+12. **GitHub App description.** Paste the text from the end of `docs/BETA.md`; set the homepage to the dashboard and the privacy URL to `/privacy`.
+13. **Last: go public.** GitHub App → Advanced → "Make public" (Any account). Then install it from a second account if you have one and confirm that account cannot see your reviews.
+
+If anything goes wrong after step 13: set `REVIEWS_PAUSED=true` (stops reviews), or make the App private again (stops new installs). Neither loses data.
 
 ## Phase B — as built
 

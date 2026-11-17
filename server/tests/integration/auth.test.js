@@ -304,6 +304,42 @@ describe('cookie flags in production', () => {
   });
 });
 
+describe('signing in again', () => {
+  it('ends the session the browser already had', async () => {
+    const old = await loginAs({ repoIds: [1] });
+    const { state, stateCookie } = await startLogin();
+    mockGithubLogin();
+
+    const res = await request(app)
+      .get('/auth/callback')
+      .query({ code: 'good-code', state })
+      .set('Cookie', `${stateCookie}; ${old.cookie}`);
+
+    expect(res.status).toBe(302);
+    expect(await Session.countDocuments()).toBe(1);
+    expect(await Session.findById(hashSessionId(old.sessionId)).lean()).toBeNull();
+    expect((await request(app).get('/api/me').set('Cookie', old.cookie)).body.data.user).toBeNull();
+  });
+});
+
+describe('caching', () => {
+  it('marks every /api and /auth response as not storable', async () => {
+    const { cookie } = await loginAs({ repoIds: [1] });
+    const responses = await Promise.all([
+      request(app).get('/api/me').set('Cookie', cookie),
+      request(app).get('/api/reviews'),
+      request(app).get('/api/stats'),
+      request(app).get('/api/nope'),
+      request(app).get('/auth/login'),
+      request(app).post('/auth/logout'),
+    ]);
+    for (const res of responses) {
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers.vary).toMatch(/Cookie/i);
+    }
+  });
+});
+
 describe('POST /auth/logout', () => {
   it('deletes the session, so the cookie stops working immediately, even if it was copied', async () => {
     const { cookie } = await loginAs({ repoIds: [1] });

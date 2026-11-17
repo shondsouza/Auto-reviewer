@@ -183,3 +183,49 @@ Client tests: 67/67 (was 55; 12 new tests for the diff link, finding card, page 
 - **F13** Accept a comma-separated list in `CLIENT_ORIGIN` so a local dashboard can call the production API (effort S, server change).
 - **Optional keep-alive** for the Render free tier (a free uptime pinger on `/health`) to avoid the cold start.
 - **Authentication** for the dashboard (GitHub OAuth): DLC 1.
+
+## 8. Phase H: final check before launch (2026-11-17, local)
+
+Scope: the launch work in `docs/LAUNCH_PLAN.md` (phases C to G, on branch `launch-phase-c`, not yet pushed). Everything here was checked locally against the automated suites and by reading the code. **Nothing in this section was tested in production**: the production re-test is part of the launch checklist (section 16 of the launch plan).
+
+| Check                                  | Result                                                   |
+| -------------------------------------- | -------------------------------------------------------- |
+| Server tests                           | 441/441 (38 files), run three times in a row             |
+| Client tests                           | 103/103 (20 files)                                       |
+| ESLint, Prettier (both packages)       | Clean                                                    |
+| Client production build                | Succeeds (the existing bundle-size warning, F9, remains) |
+| `npm audit --omit=dev` (both packages) | 0 vulnerabilities                                        |
+
+Covered by the suites: login and sessions (`auth.test.js`, `authCrypto.test.js`), per-repository isolation (`isolation.test.js`, `repoAccessList.test.js`), quotas and opt-outs (`quota.test.js`, `webhook.test.js`), deletion and retention (`privacy.test.js`), feedback (`feedback.test.js`), failure logs and start-up redelivery (`failureLogs.test.js`, `startupRecovery.test.js`).
+
+### Security review of the auth code
+
+Read in full: `server/src/auth/*`, `routes/auth.js`, `routes/access.js`, `routes/api.js`, `app.js`, the session store and the scope filter in `store/reviewRepository.js`.
+
+| Area                      | Verdict | Notes                                                                                                                                                                                                                                |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CSRF on login             | OK      | Random 192-bit `state` in a signed, HttpOnly, SameSite=Lax cookie scoped to `/auth`; compared in constant time; single use; a callback without it creates no session.                                                                |
+| Cookie flags              | OK      | `__Host-session` in production: HttpOnly, Secure, SameSite=Lax, `Path=/`, no `Domain`. The cookie holds a 256-bit random id; the database holds only its SHA-256.                                                                    |
+| Session expiry            | OK      | At most 8 hours and never longer than the GitHub token; checked on every read (not only by the TTL index); no sliding renewal.                                                                                                       |
+| Logout invalidation       | OK      | POST only; deletes the server-side session, so a copied cookie stops working; cross-site `Origin` refused.                                                                                                                           |
+| Open redirect on callback | OK      | `returnTo` never goes to GitHub; only same-origin paths are accepted (`//host`, `/\\host`, absolute URLs, control characters and long values become `/`).                                                                            |
+| Cross-user data           | OK      | Every read takes a required scope (it throws without one); an empty scope matches nothing; out-of-scope ids answer the same 404 as missing ones; access is per repository, re-checked with GitHub every 5 minutes, and fails closed. |
+| Token storage             | OK      | AES-256-GCM with a random IV; a changed secret or tampered value ends the session; tokens and codes are never logged.                                                                                                                |
+| Revocation                | OK      | A token GitHub rejects ends the session; `github_app_authorization` revoked deletes all of that user's sessions.                                                                                                                     |
+| Admin endpoint            | OK      | 404 for everyone not in `ADMIN_GITHUB_LOGINS`; aggregates only.                                                                                                                                                                      |
+
+### Findings and fixes
+
+| ID  | Severity | What                                                                                                                                                                                 | Status                                                                                              |
+| --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| H1  | Low      | `/api/*` and `/auth/*` responses carried no `Cache-Control`. They differ per user and pass through Vercel's proxy; nothing was observed being cached, but nothing forbade it either. | **Fixed:** `Cache-Control: no-store` and `Vary: Cookie` on both, with a test.                       |
+| H2  | Low      | Signing in again left the browser's previous session alive in the database until it expired.                                                                                         | **Fixed:** the callback deletes it, with a test.                                                    |
+| H3  | Low      | The queue measured `minIntervalMs` from the planned start, so a late timer could shorten the gap between two LLM calls (seen as a flaky test: 25 ms instead of 40 ms).               | **Fixed:** the gap is measured from the real start; the test passed in three consecutive full runs. |
+| H4  | Info     | `/api` looks up the session before the rate limiter runs, so a flood of forged cookies costs one indexed lookup each before being limited.                                           | Accepted (cheap `_id` lookup; needed so signed-in users get their own bucket).                      |
+| H5  | Info     | Behind Vercel's proxy all logged-out visitors may share one rate-limit bucket until `TRUST_PROXY_HOPS` is verified in production.                                                    | On the launch checklist.                                                                            |
+| H6  | Info     | `PUBLIC_DEMO_REPOS` matches by repository name and shows those reviews to everyone. The demo repository was private at the last QA pass (F1).                                        | On the launch checklist: make it public (or accept that its reviews are public) before launch.      |
+
+### Not tested
+
+- Anything in production: the real GitHub login round trip, cookies through the Vercel rewrite, the `installation` and `github_app_authorization` webhooks from GitHub, uninstall deletion on real data, the health-monitor workflow on GitHub, and the issue templates as rendered by GitHub.
+- A real quota exhaustion against Groq (the caps are tested with injected counters).
