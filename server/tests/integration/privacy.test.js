@@ -141,11 +141,11 @@ describe('uninstall deletes stored reviews', () => {
     expect(await Review.countDocuments()).toBe(0);
   });
 
-  it('reinstalling lets reviews through again', async () => {
+  it('a replayed created for a deleted installation does not let reviews through again', async () => {
     const app = createApp();
     await send(app, 'installation', { action: 'deleted', ...payload() }, 'u8');
     await send(app, 'installation', { action: 'created', ...payload() }, 'u9');
-    expect(isAccessRemoved({ installationId: 987654, repoId: 1 })).toBe(false);
+    expect(isAccessRemoved({ installationId: 987654, repoId: 1 })).toBe(true);
   });
 
   it('a removed repository is skipped until it is added back', async () => {

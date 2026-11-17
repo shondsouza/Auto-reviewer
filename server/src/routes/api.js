@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { SEVERITIES } from '../config/constants.js';
 import { authEnabled as envAuthEnabled, env } from '../config/env.js';
+import { getAdminStats, isAdmin } from '../services/admin.js';
 import { getReview, getStats, listReviews } from '../services/dashboard.js';
 import { errorBody, validateParams, validateQuery } from './middleware.js';
 
@@ -50,6 +51,7 @@ export function createApiRouter({ authEnabled = envAuthEnabled } = {}) {
         accessTruncated: truncated,
         accessDegraded: degraded,
         demoRepos,
+        isAdmin: isAdmin(user),
       },
     });
   });
@@ -67,6 +69,14 @@ export function createApiRouter({ authEnabled = envAuthEnabled } = {}) {
 
   router.get('/stats', async (_req, res) => {
     res.json({ data: await getStats(res.locals.access) });
+  });
+
+  // Operators only. Everyone else, signed in or not, gets the same 404 as an unknown URL.
+  router.get('/admin/stats', async (_req, res) => {
+    if (!isAdmin(res.locals.access.user)) {
+      return res.status(404).json(errorBody('NOT_FOUND', 'Not found'));
+    }
+    return res.json({ data: await getAdminStats() });
   });
 
   return router;

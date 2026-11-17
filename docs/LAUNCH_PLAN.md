@@ -1,6 +1,6 @@
 # AutoReviewer — Launch plan (safe for 10–30 beta users)
 
-Status: **Phases B, C and D built and committed locally (C and D on branch `launch-phase-c`). Nothing pushed.** Phases E to H are not started.
+Status: **Phases B to E built locally (C to E on branch `launch-phase-c`). Nothing pushed.** Phases F to H are not started.
 
 Goal: today the dashboard shows every stored review to anyone. Before outside users install the App, a user must only ever see reviews for repositories they can access on GitHub, their data must be deletable, and one user must not be able to exhaust the free LLM quota for everyone.
 
@@ -136,6 +136,8 @@ Tests that prove it: user A cannot list, fetch by ID, filter to, or see in stats
 - **Kill switch:** `REVIEWS_PAUSED=true` makes the webhook answer 200 "ignored" with a log line. Note: those deliveries count as delivered, so they are not replayed later.
 
 ## 6. Phase E — Feedback and metrics
+
+**Status: implemented** (branch `launch-phase-c`). Caveats: reactions added after a PR closes, or on PRs never closed, are not counted; and on uninstall the `installations` record keeps only the dates (the account name is erased).
 
 - Each bot comment ends with one line asking for a 👍 or 👎 reaction.
 - **Reading reactions: on `pull_request.closed`, not polling.** GitHub's list of a PR's review comments includes a reaction summary for each comment, so one request per closed PR collects everything. Polling would spend rate limit on PRs nobody touched. The cost: reactions added after the PR closes, or on PRs never closed, are not counted. Stated on the dashboard as "based on N votes".

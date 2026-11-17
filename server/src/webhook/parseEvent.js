@@ -23,7 +23,19 @@ const pullRequestPayload = z.object({
 
 const installationPayload = z.object({
   action: z.string(),
+  installation: z.object({
+    id: z.number().int().positive(),
+    account: z.object({ login: z.string(), type: z.string().optional() }).optional(),
+  }),
+});
+const closedPayload = z.object({
+  number: z.number().int().positive(),
   installation: z.object({ id: z.number().int().positive() }),
+  repository: z.object({
+    id: z.number().int().positive(),
+    name: z.string().min(1),
+    owner: z.object({ login: z.string().min(1) }),
+  }),
 });
 const repoRef = z.object({ id: z.number().int().positive() });
 const installationReposPayload = installationPayload.extend({
@@ -40,6 +52,7 @@ const REVIEWABLE_ACTIONS = new Set(['opened', 'synchronize', 'reopened', 'ready_
  * @param {string} deliveryId value of X-GitHub-Delivery
  * @param {unknown} payload parsed JSON body
  * @returns {{ job: import('../services/enqueueReview.js').ReviewJob }
+ *   | { feedback: { installationId: number, repoId: number, owner: string, repo: string, prNumber: number } }
  *   | { access: import('../services/accessChanges.js').AccessChange }
  *   | { ignored: string }}
  * @throws {z.ZodError} if a reviewable pull_request payload is missing fields we need
@@ -51,6 +64,18 @@ export function parseEvent(eventName, deliveryId, payload) {
   // Read the action before full validation so unrelated actions (labeled, closed, ...)
   // are ignored even if their payload shape differs.
   const action = payload && typeof payload === 'object' ? payload.action : undefined;
+  if (action === 'closed') {
+    const p = closedPayload.parse(payload);
+    return {
+      feedback: {
+        installationId: p.installation.id,
+        repoId: p.repository.id,
+        owner: p.repository.owner.login,
+        repo: p.repository.name,
+        prNumber: p.number,
+      },
+    };
+  }
   if (!REVIEWABLE_ACTIONS.has(action)) return { ignored: 'unsupported_action' };
 
   const p = pullRequestPayload.parse(payload);
@@ -77,7 +102,10 @@ function parseInstallation(payload) {
   const p = installationPayload.parse(payload);
   const installationId = p.installation.id;
   if (p.action === 'deleted') return { access: { type: 'installation_deleted', installationId } };
-  if (p.action === 'created') return { access: { type: 'installation_created', installationId } };
+  if (p.action === 'created')
+    return {
+      access: { type: 'installation_created', installationId, account: p.installation.account },
+    };
   return { ignored: 'unsupported_action' };
 }
 

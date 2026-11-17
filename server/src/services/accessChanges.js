@@ -1,5 +1,10 @@
 import { logger } from '../config/logger.js';
-import { deleteReviewsByInstallation, deleteReviewsByRepoIds } from '../store/index.js';
+import {
+  deleteReviewsByInstallation,
+  deleteReviewsByRepoIds,
+  recordInstallation,
+  recordInstallationRemoved,
+} from '../store/index.js';
 
 /**
  * Remembers what was uninstalled so a review that was already queued does not recreate data
@@ -23,7 +28,7 @@ export function resetAccessChanges() {
 /**
  * @typedef {{ type: 'installation_deleted', installationId: number }
  *   | { type: 'repos_removed', installationId: number, repoIds: number[] }
- *   | { type: 'installation_created', installationId: number }
+ *   | { type: 'installation_created', installationId: number, account?: { login: string, type?: string } }
  *   | { type: 'repos_added', installationId: number, repoIds: number[] }} AccessChange
  */
 
@@ -39,6 +44,7 @@ export async function applyAccessChange(change) {
     case 'installation_deleted': {
       removedInstallations.add(change.installationId);
       const deleted = await deleteReviewsByInstallation(change.installationId);
+      await recordInstallationRemoved(change.installationId);
       logger.info({ installationId: change.installationId, deleted }, 'installation removed');
       break;
     }
@@ -52,7 +58,13 @@ export async function applyAccessChange(change) {
       break;
     }
     case 'installation_created':
-      removedInstallations.delete(change.installationId);
+      // Not cleared from removedInstallations: a reinstall has a new id, so a `created` for an id
+      // we saw deleted is a replayed delivery.
+      await recordInstallation({
+        installationId: change.installationId,
+        accountLogin: change.account?.login,
+        accountType: change.account?.type,
+      });
       break;
     case 'repos_added':
       for (const id of change.repoIds) removedRepos.delete(id);

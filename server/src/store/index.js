@@ -6,8 +6,13 @@ export {
   findSession,
   saveSessionAccess,
 } from './sessionRepository.js';
-export { claimLimitNotice, reserveUsage, utcDay } from './usageRepository.js';
+export { claimLimitNotice, getDayUsage, reserveUsage, utcDay } from './usageRepository.js';
 export { connectDb, disconnectDb, isDbConnected } from './connection.js';
+export {
+  countInstallations,
+  recordInstallation,
+  recordInstallationRemoved,
+} from './installationRepository.js';
 export {
   backfillExpiry,
   claimReview,
@@ -15,10 +20,13 @@ export {
   deleteReviewsByInstallation,
   deleteReviewsByRepoIds,
   failReview,
+  findPostedReviewsForPr,
   findReviewById,
   findReviews,
+  getAdminReviewStats,
   getReviewStats,
   listReposMissingRepoId,
+  saveReactions,
   scopeFilter,
   setRepoIdForRepo,
 } from './reviewRepository.js';

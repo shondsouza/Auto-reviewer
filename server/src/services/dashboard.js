@@ -93,6 +93,12 @@ export async function getReview(id, access) {
   };
 }
 
+/** 👍 / (👍 + 👎); null until somebody has voted, so the UI never shows a made-up 0%. */
+export function helpfulOf({ up, down }) {
+  const votes = up + down;
+  return { up, down, votes, rate: votes === 0 ? null : up / votes };
+}
+
 /** UTC calendar days, oldest first, ending with the day of `now`. */
 function lastDays(now) {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -122,6 +128,7 @@ export async function getStats(access, now = new Date()) {
       repos: stats.repos.length,
     },
     bySeverity,
+    helpful: helpfulOf(stats.votes),
     byCategory: zeroed(CATEGORIES, stats.byCategory),
     reviewsPerDay: days.map((date) => ({ date, count: perDay.get(date) ?? 0 })),
     repos: stats.repos,

@@ -259,6 +259,16 @@ export async function getReviewStats({ since, scope }) {
           { $sort: { _id: 1 } },
         ],
         repos: [{ $group: { _id: '$repoFullName' } }, { $sort: { _id: 1 } }],
+        votes: [
+          { $unwind: '$comments' },
+          {
+            $group: {
+              _id: null,
+              up: { $sum: '$comments.reactions.up' },
+              down: { $sum: '$comments.reactions.down' },
+            },
+          },
+        ],
       },
     },
   ]);
@@ -268,6 +278,80 @@ export async function getReviewStats({ since, scope }) {
     byCategory: countsOf(result.byCategory),
     perDay: result.perDay.map((d) => ({ date: d._id, count: d.n })),
     repos: result.repos.map((r) => r._id),
+    votes: { up: result.votes[0]?.up ?? 0, down: result.votes[0]?.down ?? 0 },
+  };
+}
+
+/**
+ * Reviews of one pull request that were posted to GitHub, for matching reactions to findings.
+ * @returns {Promise<{ id: string, githubReviewId: number, comments: { path: string, line: number }[] }[]>}
+ */
+export async function findPostedReviewsForPr({ repoId, prNumber }) {
+  const docs = await Review.find(
+    { repoId, prNumber, githubReviewId: { $type: 'number' } },
+    { githubReviewId: 1, 'comments.path': 1, 'comments.line': 1 },
+  ).lean();
+  return docs.map((d) => ({
+    id: String(d._id),
+    githubReviewId: d.githubReviewId,
+    comments: d.comments,
+  }));
+}
+
+/**
+ * Save reaction counts. `counts[i]` belongs to the i-th stored comment. Does nothing when the
+ * review was deleted in the meantime (an update never creates a document).
+ */
+export async function saveReactions(id, counts) {
+  const $set = { feedbackCheckedAt: new Date() };
+  counts.forEach((c, i) => {
+    if (c) $set[`comments.${i}.reactions`] = c;
+  });
+  await Review.updateOne({ _id: id }, { $set });
+}
+
+/**
+ * Numbers for the admin view. Aggregates only: no repository, path or comment text.
+ * @param {{ since: Date }} params start of the per-day window
+ */
+export async function getAdminReviewStats({ since }) {
+  const [result] = await Review.aggregate([
+    { $match: { status: { $ne: 'in_progress' } } },
+    {
+      $facet: {
+        perDay: [
+          { $match: { createdAt: { $gte: since } } },
+          {
+            $group: {
+              _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'UTC' } },
+              prs: { $sum: 1 },
+              files: { $sum: { $size: { $ifNull: ['$filesReviewed', []] } } },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ],
+        activeInstallations: [
+          { $match: { createdAt: { $gte: since } } },
+          { $group: { _id: '$installationId' } },
+          { $count: 'n' },
+        ],
+        votes: [
+          { $unwind: '$comments' },
+          {
+            $group: {
+              _id: null,
+              up: { $sum: '$comments.reactions.up' },
+              down: { $sum: '$comments.reactions.down' },
+            },
+          },
+        ],
+      },
+    },
+  ]);
+  return {
+    perDay: result.perDay.map((d) => ({ date: d._id, prs: d.prs, files: d.files })),
+    activeInstallations: result.activeInstallations[0]?.n ?? 0,
+    votes: { up: result.votes[0]?.up ?? 0, down: result.votes[0]?.down ?? 0 },
   };
 }
 

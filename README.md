@@ -118,6 +118,13 @@ The dashboard has a plain-English `/privacy` page. In short:
 - **Skip a PR:** add the `skip-sentinel` label or put `[skip sentinel]` in the title. Draft PRs and PRs opened by bots are skipped too; a draft is reviewed when marked ready for review.
 - **Kill switch:** set `REVIEWS_PAUSED=true` on Render. Webhooks are answered `200 ignored` and nothing is reviewed; those deliveries count as delivered, so they are not replayed afterwards.
 
+## Feedback and admin view
+
+- **Feedback:** every inline comment ends with a line asking for a 👍 or 👎 reaction. When a pull request closes, the server lists that PR's review comments once (GitHub includes a reaction summary on each) and stores the 👍/👎 counts per comment. Only counts are stored, never who reacted. Reactions added after the PR closes, or on PRs that are never closed, are not counted.
+- **Helpful rate:** the dashboard shows 👍 / (👍 + 👎) as "based on N votes", scoped like every other number (you only see votes on repositories you can access).
+- **Admin view:** set `ADMIN_GITHUB_LOGINS` (comma-separated GitHub logins) on Render. Those users get `GET /api/admin/stats` and the `/admin` page: current and total installations, installations active in the last 14 days, PRs and files reviewed per day, quota used today, and the helpful rate. Aggregates only: no repository names, paths or comment text. Everyone else gets the same 404 as an unknown URL.
+- **Installations record:** `installation` webhooks feed an `installations` collection (account login and type, installed and removed dates). On uninstall the account name is erased and only the dates remain.
+
 ## What it deliberately does not do
 
 - It never approves or blocks a PR: it only posts `COMMENT` reviews.

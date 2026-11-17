@@ -18,7 +18,7 @@ const API_WINDOW_MS = 15 * 60 * 1000;
  * Build the Express app. Does not listen, so tests can drive it with Supertest.
  * @param {{ onReviewJob?: (job: import('./services/enqueueReview.js').ReviewJob) => void,
  *           onAccessChange?: (change: import('./services/accessChanges.js').AccessChange) => Promise<void>,
- *           reviewsPaused?: boolean, isDbConnected?: () => boolean, apiRateLimit?: number, demoRepos?: string[],
+ *           onFeedback?: (pr: object) => void, reviewsPaused?: boolean, isDbConnected?: () => boolean, apiRateLimit?: number, demoRepos?: string[],
  *           authEnabled?: boolean }} [deps]
  *   injectable so tests can observe jobs without running the pipeline or needing a database
  * @returns {import('express').Express}
@@ -26,6 +26,7 @@ const API_WINDOW_MS = 15 * 60 * 1000;
 export function createApp({
   onReviewJob = enqueueReview,
   onAccessChange = applyAccessChange,
+  onFeedback,
   reviewsPaused = env.REVIEWS_PAUSED,
   isDbConnected = storeIsDbConnected,
   apiRateLimit = 300,
@@ -44,7 +45,7 @@ export function createApp({
   app.use(createHealthRouter({ isDbConnected }));
   // No IP rate limit on the webhook: every request must carry a valid HMAC signature, and
   // GitHub delivers from shared addresses.
-  app.use(createWebhookRouter({ onReviewJob, onAccessChange, reviewsPaused }));
+  app.use(createWebhookRouter({ onReviewJob, onAccessChange, onFeedback, reviewsPaused }));
   const tooMany = (_req, res) =>
     res.status(429).json(errorBody('RATE_LIMITED', 'Too many requests, please try again later'));
   // Login endpoints call GitHub, so they get their own small limit per address.

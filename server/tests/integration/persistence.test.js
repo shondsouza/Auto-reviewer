@@ -68,6 +68,7 @@ describe('the pipeline saves what it did', () => {
         severity: 'critical',
         category: 'security',
         message: 'Injection.',
+        reactions: { up: 0, down: 0 },
       },
     ]);
     expect(review.durationMs).toBe(outcome.durationMs);

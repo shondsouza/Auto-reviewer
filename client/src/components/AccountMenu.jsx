@@ -66,6 +66,15 @@ export default function AccountMenu({ me, returnTo }) {
           role="menu"
           className="absolute right-0 z-10 mt-1 min-w-40 rounded-md border border-line bg-surface p-1 shadow"
         >
+          {me.isAdmin && (
+            <a
+              href="/admin"
+              role="menuitem"
+              className="flex min-h-9 w-full items-center rounded px-3 text-left text-sm hover:bg-page focus-visible:outline-2 focus-visible:outline-series"
+            >
+              Admin
+            </a>
+          )}
           <button
             type="button"
             role="menuitem"

@@ -14,6 +14,7 @@ import StatCard from '../components/StatCard.jsx';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useFetch } from '../hooks/useFetch.js';
 import { SEVERITIES } from '../lib/format.js';
+import { helpfulStat } from '../lib/helpful.js';
 
 const PAGE_SIZE = 20;
 const CATEGORY_LABELS = {
@@ -28,10 +29,11 @@ const toPage = (value) => (/^[1-9]\d*$/.test(value ?? '') ? Number(value) : 1);
 
 function StatsSection({ stats }) {
   const { totals, bySeverity, byCategory, reviewsPerDay } = stats;
+  const helpful = helpfulStat(stats.helpful);
   const perReview = totals.reviews > 0 ? (totals.comments / totals.reviews).toFixed(1) : null;
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Reviews" value={totals.reviews} />
         <StatCard
           label="Issues found"
@@ -45,6 +47,7 @@ function StatsSection({ stats }) {
           hint={bySeverity.critical > 0 ? 'Worth a look first' : 'Nothing critical so far'}
         />
         <StatCard label="Repositories" value={totals.repos} hint="With at least one review" />
+        <StatCard label="Helpful rate" value={helpful.value} hint={helpful.hint} />
       </div>
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="lg:col-span-2">

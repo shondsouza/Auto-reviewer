@@ -55,6 +55,16 @@ const schema = z.object({
         .map((s) => s.trim())
         .filter(Boolean),
     ),
+  // GitHub logins (comma-separated) allowed to open the admin view. Compared in lower case.
+  ADMIN_GITHUB_LOGINS: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    ),
   // How many proxies sit in front of this server. 1 = Render only. Behind the Vercel proxy
   // it may need to be 2 so the rate limiter sees the visitor, not Vercel (verify before changing).
   TRUST_PROXY_HOPS: positiveInt(1),

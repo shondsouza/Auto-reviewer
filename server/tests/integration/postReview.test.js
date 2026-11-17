@@ -26,7 +26,7 @@ const ok = { id: 777, html_url: 'https://github.com/o/r/pull/42#pullrequestrevie
 describe('formatCommentBody', () => {
   it('shows severity, category, message and suggestion', () => {
     expect(formatCommentBody(comment())).toBe(
-      '**🔴 Critical · security**\n\nInjectable.\n\n**Suggestion:** Use placeholders.',
+      '**🔴 Critical · security**\n\nInjectable.\n\n**Suggestion:** Use placeholders.\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
     );
   });
   it('omits the suggestion section when there is none', () => {
@@ -34,7 +34,9 @@ describe('formatCommentBody', () => {
       formatCommentBody(
         comment({ suggestion: undefined, severity: 'info', category: 'performance' }),
       ),
-    ).toBe('**🔵 Info · performance**\n\nInjectable.');
+    ).toBe(
+      '**🔵 Info · performance**\n\nInjectable.\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
+    );
   });
 });
 
@@ -71,9 +73,14 @@ describe('postReview', () => {
           path: 'src/a.js',
           line: 2,
           side: 'RIGHT',
-          body: '**🔴 Critical · security**\n\nInjectable.\n\n**Suggestion:** Use placeholders.',
+          body: '**🔴 Critical · security**\n\nInjectable.\n\n**Suggestion:** Use placeholders.\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
         },
-        { path: 'src/b.js', line: 9, side: 'RIGHT', body: '**🟠 Warning · bug**\n\nNo await.' },
+        {
+          path: 'src/b.js',
+          line: 9,
+          side: 'RIGHT',
+          body: '**🟠 Warning · bug**\n\nNo await.\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
+        },
       ],
     });
   });

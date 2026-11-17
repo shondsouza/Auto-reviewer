@@ -39,6 +39,7 @@ export const sampleStats = (over = {}) => ({
     date: new Date(Date.UTC(2026, 9, 18 + i)).toISOString().slice(0, 10),
     count: i % 5 === 0 ? 2 : 0,
   })),
+  helpful: { up: 5, down: 1, votes: 6, rate: 5 / 6 },
   repos: ['octocat/hello-world', 'octocat/spoon-knife'],
   ...over,
 });
@@ -90,5 +91,24 @@ export const sampleDetail = (over = {}) => ({
   ],
   error: null,
   updatedAt: '2026-11-16T09:30:08.000Z',
+  ...over,
+});
+
+export const sampleAdminStats = (over = {}) => ({
+  installations: { ever: 5, current: 4 },
+  activeInstallations: 3,
+  perDay: Array.from({ length: 14 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 10, 4 + i)).toISOString().slice(0, 10),
+    prs: i === 13 ? 2 : 0,
+    files: i === 13 ? 7 : 0,
+  })),
+  quotaToday: {
+    tokens: 42000,
+    tokenCap: 180000,
+    installationsActive: 2,
+    files: 7,
+    filesPerInstallationCap: 10,
+  },
+  helpful: { up: 3, down: 1, votes: 4, rate: 0.75 },
   ...over,
 });

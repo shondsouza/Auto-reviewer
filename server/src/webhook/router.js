@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
+import { collectFeedback } from '../services/collectFeedback.js';
 import { applyAccessChange } from '../services/accessChanges.js';
 import { createDeliveryCache } from './deliveryCache.js';
 import { parseEvent } from './parseEvent.js';
@@ -12,6 +13,7 @@ import { verifySignature } from './verifySignature.js';
  * Order matters: verify signature -> route event -> validate payload -> dedupe -> 202.
  * Nothing slow happens here; GitHub gives up after 10 seconds.
  * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => void,
+ *   onFeedback?: (pr: object) => void,
  *   reviewsPaused?: boolean,
  *   onAccessChange?: (change: import('../services/accessChanges.js').AccessChange) => Promise<void> }} deps
  * @returns {import('express').Router}
@@ -19,6 +21,7 @@ import { verifySignature } from './verifySignature.js';
 export function createWebhookRouter({
   onReviewJob,
   onAccessChange = applyAccessChange,
+  onFeedback = (pr) => void collectFeedback(pr),
   reviewsPaused = env.REVIEWS_PAUSED,
 }) {
   const router = Router();
@@ -78,6 +81,12 @@ export function createWebhookRouter({
           .json({ error: { code: 'INTERNAL_ERROR', message: 'Could not process the event' } });
       }
       return res.json({ status: 'processed', type: result.access.type });
+    }
+
+    if ('feedback' in result) {
+      // Reading reactions costs GitHub API calls but is not a review, so it ignores the pause.
+      onFeedback(result.feedback);
+      return res.status(202).json({ status: 'queued', type: 'feedback' });
     }
 
     if (reviewsPaused) {

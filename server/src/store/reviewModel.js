@@ -15,6 +15,11 @@ const commentSchema = new Schema(
     },
     message: { type: String, required: true },
     suggestion: String,
+    // 👍 / 👎 counts read from GitHub when the PR closed. Counts only, never who reacted.
+    reactions: {
+      type: { _id: false, up: { type: Number, default: 0 }, down: { type: Number, default: 0 } },
+      default: () => ({ up: 0, down: 0 }),
+    },
   },
   { _id: false },
 );
@@ -57,6 +62,7 @@ const reviewSchema = new Schema(
     // When MongoDB deletes this review (retention). A date, not a TTL on createdAt, so changing
     // REVIEW_RETENTION_DAYS never needs an index rebuild.
     expiresAt: Date,
+    feedbackCheckedAt: Date,
   },
   {
     timestamps: true,

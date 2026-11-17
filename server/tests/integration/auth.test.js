@@ -403,6 +403,7 @@ describe('GET /api/me', () => {
       accessTruncated: false,
       accessDegraded: false,
       demoRepos: ['octocat/hello-world'],
+      isAdmin: false,
     });
   });
 });

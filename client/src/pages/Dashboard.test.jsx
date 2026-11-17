@@ -31,6 +31,8 @@ describe('Dashboard', () => {
     expect(within(stat('Issues found')).getByText('31')).toBeInTheDocument();
     expect(within(stat('Critical issues')).getByText('4')).toBeInTheDocument();
     expect(within(stat('Repositories')).getByText('2')).toBeInTheDocument();
+    expect(within(stat('Helpful rate')).getByText('83%')).toBeInTheDocument();
+    expect(within(stat('Helpful rate')).getByText('based on 6 votes')).toBeInTheDocument();
     expect(screen.getByText('Fix cache bug')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /bar chart/i })).toBeInTheDocument();
     expect(screen.getByLabelText('Issues by category')).toHaveTextContent('Security');

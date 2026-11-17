@@ -61,3 +61,24 @@ export async function claimLimitNotice({ repoId, prNumber, now = new Date() }) {
     throw err;
   }
 }
+
+/**
+ * Quota used on one UTC day: the global token estimate and files per installation (no names,
+ * just counts).
+ * @returns {Promise<{ tokens: number, installations: number, files: number }>}
+ */
+export async function getDayUsage(now = new Date()) {
+  const day = utcDay(now);
+  const docs = await Usage.find({ _id: { $regex: `^${day}:(global|\\d+)$` } }).lean();
+  let tokens = 0;
+  let installations = 0;
+  let files = 0;
+  for (const d of docs) {
+    if (d._id.endsWith(':global')) tokens = d.tokens;
+    else {
+      installations += 1;
+      files += d.files;
+    }
+  }
+  return { tokens, installations, files };
+}

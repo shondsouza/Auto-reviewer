@@ -64,6 +64,13 @@ export default function Privacy() {
           it is commenting on. When you sign in, a session (your GitHub login, avatar and an
           encrypted access token) is stored so you stay signed in. Data is stored in MongoDB Atlas.
         </p>
+        <p>
+          Each inline comment asks for a 👍 or 👎 reaction. When the pull request closes, the number
+          of each reaction on the bot&apos;s comments is stored with the review. Only counts are
+          kept, never who reacted. The operator also keeps a record of each installation: the
+          account name and type while the App is installed, and only the install and removal dates
+          after it is uninstalled (the name is erased).
+        </p>
       </Section>
 
       <Section title="Who can see it">

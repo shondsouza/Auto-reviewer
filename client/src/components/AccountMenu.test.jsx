@@ -86,4 +86,14 @@ describe('AccountMenu', () => {
     render(<AccountMenu me={{ authEnabled: true, user }} returnTo="/" />);
     expect(document.querySelector('img')).toHaveAttribute('alt', '');
   });
+
+  it('shows an Admin link only to admins', async () => {
+    const { rerender } = render(
+      <AccountMenu me={{ authEnabled: true, user, isAdmin: true }} returnTo="/" />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /octocat/ }));
+    expect(screen.getByRole('menuitem', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+    rerender(<AccountMenu me={{ authEnabled: true, user, isAdmin: false }} returnTo="/" />);
+    expect(screen.queryByRole('menuitem', { name: 'Admin' })).not.toBeInTheDocument();
+  });
 });

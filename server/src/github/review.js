@@ -2,6 +2,9 @@ import { logger } from '../config/logger.js';
 import { inlineCode } from '../lib/markdown.js';
 import { getInstallationOctokit } from './client.js';
 
+/** Asks for the reaction that the feedback collector counts when the PR closes. */
+export const FEEDBACK_LINE = '<sub>Was this helpful? React with 👍 or 👎.</sub>';
+
 const SEVERITY_LABEL = { critical: '🔴 Critical', warning: '🟠 Warning', info: '🔵 Info' };
 
 /**
@@ -12,6 +15,7 @@ const SEVERITY_LABEL = { critical: '🔴 Critical', warning: '🟠 Warning', inf
 export function formatCommentBody(c) {
   const lines = [`**${SEVERITY_LABEL[c.severity]} · ${c.category}**`, '', c.message];
   if (c.suggestion) lines.push('', `**Suggestion:** ${c.suggestion}`);
+  lines.push('', FEEDBACK_LINE);
   return lines.join('\n');
 }
 
