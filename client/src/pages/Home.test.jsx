@@ -101,6 +101,19 @@ describe('routing', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in did not complete');
   });
 
+  it('offers "Install free" to logged-out visitors', async () => {
+    renderAt('/privacy', visitor);
+    expect((await screen.findAllByRole('link', { name: /install free/i })).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it('hides "Install free" once the signed-in user has the App on a repository', async () => {
+    renderAt('/privacy', member);
+    await screen.findByText('octocat');
+    expect(screen.queryByRole('link', { name: /install free/i })).toBeNull();
+  });
+
   it('links the dashboard header to the demo for visitors', async () => {
     renderAt('/privacy', visitor);
     for (const nav of ['Main', 'Pages']) {

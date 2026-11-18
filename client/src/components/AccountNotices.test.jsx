@@ -61,7 +61,7 @@ describe('AccountNotices', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('explains when GitHub could not be asked and only demo data is shown', () => {
+  it('explains when GitHub could not be asked, so reviews cannot be shown', () => {
     renderNotices({ ...base, user, accessDegraded: true });
     expect(screen.getByRole('status')).toHaveTextContent(/could not be reached/);
   });

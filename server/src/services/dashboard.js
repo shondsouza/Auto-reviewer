@@ -16,8 +16,16 @@ const zeroed = (keys, counts) => Object.fromEntries(keys.map((k) => [k, counts[k
 const isDemo = (r, access) =>
   access.demoRepos.includes(r.repoFullName) && !access.repoIds.includes(r.repoId);
 
-/** @returns {import('../store/index.js').AccessScope} */
-const scopeOf = (access) => ({ repoIds: access.repoIds, repoNames: access.demoRepos });
+/**
+ * Signed-in users see only repositories they can reach on GitHub; the public demo is for
+ * logged-out visitors. Mixing the demo into a signed-in dashboard showed one person's sandbox
+ * pull requests in everyone else's account.
+ * @returns {import('../store/index.js').AccessScope}
+ */
+const scopeOf = (access) => ({
+  repoIds: access.repoIds,
+  repoNames: access.user ? [] : access.demoRepos,
+});
 
 function toListItem(r, access) {
   const severityCounts = zeroed(SEVERITIES, {});

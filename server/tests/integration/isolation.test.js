@@ -63,23 +63,20 @@ const get = (path, cookie) => {
 const titles = (res) => res.body.data.map((r) => r.prTitle).sort();
 
 describe('GET /api/reviews', () => {
-  it("shows a user only their own repositories' reviews, plus the demo", async () => {
+  it("shows a signed-in user only their own repositories' reviews, never the demo", async () => {
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
     const bob = await loginAs({ userId: 2, login: 'bob', repoIds: [B.repoId] });
-    expect(titles(await get('/api/reviews', alice.cookie))).toEqual([
-      'ALICE-SECRET',
-      'PUBLIC-DEMO',
-    ]);
-    expect(titles(await get('/api/reviews', bob.cookie))).toEqual(['BOB-SECRET', 'PUBLIC-DEMO']);
+    expect(titles(await get('/api/reviews', alice.cookie))).toEqual(['ALICE-SECRET']);
+    expect(titles(await get('/api/reviews', bob.cookie))).toEqual(['BOB-SECRET']);
   });
 
   it('shows a logged-out visitor only the demo', async () => {
     expect(titles(await get('/api/reviews'))).toEqual(['PUBLIC-DEMO']);
   });
 
-  it('shows a user with no repositories only the demo', async () => {
+  it('shows a signed-in user with no repositories nothing (not the demo owner’s pull requests)', async () => {
     const nobody = await loginAs({ userId: 3, login: 'carol', repoIds: [] });
-    expect(titles(await get('/api/reviews', nobody.cookie))).toEqual(['PUBLIC-DEMO']);
+    expect(titles(await get('/api/reviews', nobody.cookie))).toEqual([]);
   });
 
   it('shows nothing at all when there are no demo repositories and no access', async () => {
@@ -100,7 +97,7 @@ describe('GET /api/reviews', () => {
   it('keeps pagination totals scoped too (no count leaks)', async () => {
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
     const res = await get('/api/reviews?limit=1', alice.cookie);
-    expect(res.body.pagination.total).toBe(2); // hers + the demo, not 3
+    expect(res.body.pagination.total).toBe(1); // hers only, not 3
   });
 
   it('applies the severity filter inside the scope', async () => {
@@ -112,20 +109,22 @@ describe('GET /api/reviews', () => {
   it('is not widened by operator injection in the query string', async () => {
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
     const res = await get('/api/reviews?repo[$ne]=x&severity[$ne]=x', alice.cookie);
-    expect(titles(res)).toEqual(['ALICE-SECRET', 'PUBLIC-DEMO']);
+    expect(titles(res)).toEqual(['ALICE-SECRET']);
   });
 });
 
 describe('GET /api/reviews/:id', () => {
-  it('returns your own review and the demo review', async () => {
+  it('returns your own review to you, and the demo review to logged-out visitors', async () => {
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
     expect((await get(`/api/reviews/${ids.a}`, alice.cookie)).body.data.prTitle).toBe(
       'ALICE-SECRET',
     );
-    expect((await get(`/api/reviews/${ids.c}`, alice.cookie)).body.data.prTitle).toBe(
-      'PUBLIC-DEMO',
-    );
     expect((await get(`/api/reviews/${ids.c}`)).body.data.prTitle).toBe('PUBLIC-DEMO');
+  });
+
+  it("answers 404 to a signed-in user for the demo repository's review they do not own", async () => {
+    const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
+    expect((await get(`/api/reviews/${ids.c}`, alice.cookie)).status).toBe(404);
   });
 
   it("answers 404 for someone else's review, identical to a review that does not exist", async () => {
@@ -148,9 +147,9 @@ describe('GET /api/stats', () => {
   it('counts only what the caller may see, including the repository list', async () => {
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
     const { data } = (await get('/api/stats', alice.cookie)).body;
-    expect(data.totals).toEqual({ reviews: 2, comments: 2, repos: 2 });
-    expect(data.bySeverity).toEqual({ critical: 1, warning: 0, info: 1 });
-    expect(data.repos).toEqual([A.repoFullName, C.repoFullName]);
+    expect(data.totals).toEqual({ reviews: 1, comments: 1, repos: 1 });
+    expect(data.bySeverity).toEqual({ critical: 1, warning: 0, info: 0 });
+    expect(data.repos).toEqual([A.repoFullName]);
     expect(JSON.stringify(data)).not.toContain('bob');
   });
 
@@ -181,7 +180,7 @@ describe('access is per repository, not per installation', () => {
       prTitle: 'ORG-HIDDEN',
     });
     const member = await loginAs({ userId: 5, login: 'member', repoIds: [501] });
-    expect(titles(await get('/api/reviews', member.cookie))).toEqual(['ORG-OPEN', 'PUBLIC-DEMO']);
+    expect(titles(await get('/api/reviews', member.cookie))).toEqual(['ORG-OPEN']);
   });
 
   it('matches by repository id, not by name (a repository that was renamed or whose name is reused)', async () => {
@@ -201,10 +200,7 @@ describe('access is per repository, not per installation', () => {
   it('hides reviews stored before repository ids existed until they are backfilled', async () => {
     await seedReview({ ...A, repoId: undefined, prTitle: 'LEGACY' });
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
-    expect(titles(await get('/api/reviews', alice.cookie))).toEqual([
-      'ALICE-SECRET',
-      'PUBLIC-DEMO',
-    ]);
+    expect(titles(await get('/api/reviews', alice.cookie))).toEqual(['ALICE-SECRET']);
   });
 });
 
@@ -250,25 +246,37 @@ describe('access follows GitHub', () => {
 
     await aged(alice.sessionId);
     mockAccess([]); // she lost access to repo A
-    expect(titles(await get('/api/reviews', alice.cookie))).toEqual(['PUBLIC-DEMO']);
+    expect(titles(await get('/api/reviews', alice.cookie))).toEqual([]);
   });
 
   it('picks up newly granted access after the cache window', async () => {
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [] });
     await aged(alice.sessionId);
     mockAccess([A.repoId]);
-    expect(titles(await get('/api/reviews', alice.cookie))).toEqual([
-      'ALICE-SECRET',
-      'PUBLIC-DEMO',
-    ]);
+    expect(titles(await get('/api/reviews', alice.cookie))).toEqual(['ALICE-SECRET']);
   });
 
-  it('fails closed when GitHub cannot be asked: demo data only, never the old list', async () => {
+  it('picks up a new installation at once, without waiting for the cache window', async () => {
+    const { applyAccessChange } = await import('../../src/services/accessChanges.js');
+    const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [] });
+    expect(titles(await get('/api/reviews', alice.cookie))).toEqual([]);
+
+    await applyAccessChange({
+      type: 'installation_created',
+      installationId: 1,
+      account: { login: 'alice', type: 'User' },
+    });
+    mockAccess([A.repoId]);
+    expect(titles(await get('/api/reviews', alice.cookie))).toEqual(['ALICE-SECRET']);
+    expect((await get('/api/me', alice.cookie)).body.data.repoCount).toBe(1);
+  });
+
+  it('fails closed when GitHub cannot be asked: nothing, never the old list', async () => {
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
     await aged(alice.sessionId);
     nock('https://api.github.com').get('/user/installations').query(true).reply(502);
     const res = await get('/api/reviews', alice.cookie);
-    expect(titles(res)).toEqual(['PUBLIC-DEMO']);
+    expect(titles(res)).toEqual([]);
     const me = await get('/api/me', alice.cookie);
     expect(me.body.data.accessDegraded).toBe(true);
   });

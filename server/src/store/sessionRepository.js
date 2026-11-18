@@ -30,3 +30,17 @@ export async function saveSessionAccess(id, { repoIds, truncated }) {
     { $set: { repoIds, accessTruncated: truncated, accessFetchedAt: new Date() } },
   );
 }
+
+/**
+ * Make every session re-check its repositories with GitHub on its next request. Called when
+ * the App is installed, uninstalled or its repository list changes, so a new install shows up
+ * at once and a removed one disappears at once, instead of after the cache window.
+ * @returns {Promise<number>} sessions marked stale
+ */
+export async function expireSessionAccess() {
+  const { modifiedCount } = await Session.updateMany(
+    { accessFetchedAt: { $exists: true } },
+    { $unset: { accessFetchedAt: 1 } },
+  );
+  return modifiedCount;
+}

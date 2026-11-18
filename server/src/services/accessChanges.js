@@ -2,6 +2,7 @@ import { logger } from '../config/logger.js';
 import {
   deleteReviewsByInstallation,
   deleteReviewsByRepoIds,
+  expireSessionAccess,
   recordInstallation,
   recordInstallationRemoved,
 } from '../store/index.js';
@@ -70,4 +71,6 @@ export async function applyAccessChange(change) {
       for (const id of change.repoIds) removedRepos.delete(id);
       break;
   }
+  // Whoever is signed in sees the change on their next page load, not up to 5 minutes later.
+  await expireSessionAccess();
 }

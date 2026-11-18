@@ -3,6 +3,7 @@ export {
   createSession,
   deleteSession,
   deleteSessionsForUser,
+  expireSessionAccess,
   findSession,
   saveSessionAccess,
 } from './sessionRepository.js';

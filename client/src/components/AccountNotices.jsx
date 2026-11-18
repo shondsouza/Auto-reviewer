@@ -56,8 +56,8 @@ export default function AccountNotices({ me, returnTo }) {
       )}
       {me?.user && me.accessDegraded && (
         <p role="status" className={`${bar} bg-warn-bg/80 text-warn-fg`}>
-          GitHub could not be reached to check your repositories, so only demo data is shown for
-          now.
+          GitHub could not be reached to check your repositories, so your reviews cannot be shown
+          right now. Try again in a minute.
         </p>
       )}
       {me?.user && me.accessTruncated && (

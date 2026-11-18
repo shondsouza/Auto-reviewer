@@ -30,6 +30,8 @@ export default function Layout() {
   const { me } = useMe();
   const { pathname, search } = useLocation();
   const returnTo = `${pathname}${search}`;
+  // Someone who is signed in and already has the App on a repository does not need the pitch.
+  const showInstall = !(me?.user && me.repoCount > 0);
   return (
     <div className="relative isolate flex min-h-screen flex-col">
       <Backdrop />
@@ -72,15 +74,17 @@ export default function Layout() {
           </nav>
           <div className="flex items-center gap-2">
             <AccountMenu me={me} returnTo={returnTo} />
-            <a
-              href={INSTALL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`glass-tint hidden min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-accent-ink sm:inline-flex ${focus}`}
-            >
-              Install free <span aria-hidden="true">→</span>
-              <span className="sr-only">(opens GitHub in a new tab)</span>
-            </a>
+            {showInstall && (
+              <a
+                href={INSTALL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`glass-tint hidden min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-accent-ink sm:inline-flex ${focus}`}
+              >
+                Install free <span aria-hidden="true">→</span>
+                <span className="sr-only">(opens GitHub in a new tab)</span>
+              </a>
+            )}
           </div>
         </div>
         {/* On small screens the links sit in a second, smaller pill under the header. */}
@@ -94,14 +98,16 @@ export default function Layout() {
           <NavLink to="/privacy" className={navLink}>
             Privacy
           </NavLink>
-          <a
-            href={INSTALL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${navLink({ isActive: false })} sm:hidden`}
-          >
-            Install free <span className="sr-only">(opens GitHub in a new tab)</span>
-          </a>
+          {showInstall && (
+            <a
+              href={INSTALL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${navLink({ isActive: false })} sm:hidden`}
+            >
+              Install free <span className="sr-only">(opens GitHub in a new tab)</span>
+            </a>
+          )}
         </nav>
       </header>
       <AccountNotices me={me} returnTo={returnTo} />
