@@ -3,6 +3,9 @@ import { connectDb, disconnectDb } from '../../src/store/index.js';
 import { Review } from '../../src/store/reviewModel.js';
 import { Usage } from '../../src/store/usageModel.js';
 import { Session } from '../../src/store/sessionModel.js';
+import { VisitLog } from '../../src/store/visitLogModel.js';
+import { Visit } from '../../src/store/visitModel.js';
+import { forgetVisitSalt } from '../../src/store/index.js';
 
 /**
  * Start an in-memory MongoDB and connect the store to it. A real server means real index
@@ -16,9 +19,13 @@ export async function startTestDb() {
   return {
     uri,
     clear: () =>
-      Promise.all([Review.deleteMany({}), Session.deleteMany({}), Usage.deleteMany({})]).then(
-        () => undefined,
-      ),
+      Promise.all([
+        Review.deleteMany({}),
+        Session.deleteMany({}),
+        Usage.deleteMany({}),
+        Visit.deleteMany({}),
+        VisitLog.deleteMany({}),
+      ]).then(() => forgetVisitSalt()),
     async stop() {
       await disconnectDb();
       await server.stop();

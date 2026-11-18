@@ -73,6 +73,21 @@ export default function Privacy() {
         </p>
       </Section>
 
+      <Section title="Visits to this website">
+        <p>
+          When you open a page on this website, the operator logs the visit: the time, the page,
+          your IP address, the approximate location the hosting provider derives from it (city,
+          region and country), your browser, operating system and device type, your screen size,
+          time zone and language, and the website you came from (its name only, not the full
+          address). If you are signed in, your GitHub login is logged too.
+        </p>
+        <p>
+          This is used only to see how many people visit and where they come from. It is visible
+          only to the operator, uses no cookies, is not shared with anyone, and is deleted
+          automatically after 30 days. Search engines and other automated visitors are not logged.
+        </p>
+      </Section>
+
       <Section title="Who can see it">
         <p>
           Signed-in users see only reviews for repositories they can access on GitHub. Signed-out

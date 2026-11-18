@@ -1,4 +1,10 @@
-import { countInstallations, getAdminReviewStats, getDayUsage } from '../store/index.js';
+import {
+  countInstallations,
+  getAdminReviewStats,
+  getDayUsage,
+  getVisitStats,
+  listRecentVisits,
+} from '../store/index.js';
 import { env } from '../config/env.js';
 import { helpfulOf } from './dashboard.js';
 
@@ -10,8 +16,10 @@ export const isAdmin = (user, admins = env.ADMIN_GITHUB_LOGINS) =>
   Boolean(user) && admins.includes(String(user.login).toLowerCase());
 
 /**
- * Operator numbers: installs, activity per day, quota used today, helpful rate. Aggregates only:
- * no repository names, file paths or comment text.
+ * Operator numbers: installs, activity per day, quota used today, helpful rate and site visits.
+ * Review numbers are aggregates only: no repository names, file paths or comment text. Site
+ * visits also include the 50 newest page views in detail. "Visitors" over several days
+ * is a sum of daily uniques: hashes change every day, so one person on two days counts twice.
  * @param {Date} [now] injectable for tests
  */
 export async function getAdminStats(now = new Date()) {
@@ -19,20 +27,35 @@ export async function getAdminStats(now = new Date()) {
   const days = Array.from({ length: DAYS }, (_, i) =>
     new Date(today - (DAYS - 1 - i) * DAY_MS).toISOString().slice(0, 10),
   );
-  const [installs, reviews, usage] = await Promise.all([
+  const [installs, reviews, usage, visits, recentVisits] = await Promise.all([
     countInstallations(),
     getAdminReviewStats({ since: new Date(`${days[0]}T00:00:00.000Z`) }),
     getDayUsage(now),
+    getVisitStats({ since: days[0] }),
+    listRecentVisits({ limit: 50 }),
   ]);
   const perDay = new Map(reviews.perDay.map((d) => [d.date, d]));
+  const visitsPerDay = new Map(visits.perDay.map((d) => [d.date, d]));
+  const rows = days.map((date) => ({
+    date,
+    prs: perDay.get(date)?.prs ?? 0,
+    files: perDay.get(date)?.files ?? 0,
+    views: visitsPerDay.get(date)?.views ?? 0,
+    visitors: visitsPerDay.get(date)?.uniques ?? 0,
+  }));
+  const sum = (list, field) => list.reduce((n, d) => n + d[field], 0);
+  const lastWeek = rows.slice(-7);
   return {
     installations: { ever: installs.total, current: installs.active },
     activeInstallations: reviews.activeInstallations,
-    perDay: days.map((date) => ({
-      date,
-      prs: perDay.get(date)?.prs ?? 0,
-      files: perDay.get(date)?.files ?? 0,
-    })),
+    perDay: rows,
+    visitors: {
+      today: { views: rows.at(-1).views, visitors: rows.at(-1).visitors },
+      last7Days: { views: sum(lastWeek, 'views'), visitors: sum(lastWeek, 'visitors') },
+      topPages: visits.topPages,
+      topReferrers: visits.topReferrers,
+      recent: recentVisits,
+    },
     quotaToday: {
       tokens: usage.tokens,
       tokenCap: env.DAILY_GROQ_TOKENS,

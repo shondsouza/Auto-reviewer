@@ -1,11 +1,12 @@
 import cors from 'cors';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { z } from 'zod';
 import { SEVERITIES } from '../config/constants.js';
 import { authEnabled as envAuthEnabled, env } from '../config/env.js';
 import { getAdminStats, isAdmin } from '../services/admin.js';
 import { getReview, getStats, listReviews } from '../services/dashboard.js';
-import { errorBody, validateParams, validateQuery } from './middleware.js';
+import { trackVisit } from '../services/visits.js';
+import { errorBody, validateBody, validateParams, validateQuery } from './middleware.js';
 
 // "?repo=" (empty) means "no filter", not "an empty repo name".
 const optional = (schema) => z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
@@ -17,13 +18,32 @@ const listQuery = z.object({
   severity: optional(z.enum(SEVERITIES)),
 });
 
+// Optional details the browser reports. A value in an unexpected shape is dropped rather than
+// failing the whole visit.
+const detail = (schema) => schema.optional().catch(undefined);
+
+const visitBody = z.object({
+  path: z.string().startsWith('/').max(200),
+  referrer: detail(z.string().max(2000)),
+  entry: detail(z.boolean()),
+  // An IANA zone such as "Asia/Kolkata", "1920x1080", and a language tag such as "en-IN".
+  timezone: detail(
+    z
+      .string()
+      .max(64)
+      .regex(/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/),
+  ),
+  screen: detail(z.string().regex(/^\d{2,5}x\d{2,5}$/)),
+  language: detail(z.string().regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/)),
+});
+
 const idParams = z.object({
   id: z.string().regex(/^[0-9a-f]{24}$/i, 'Must be a 24-character hex id'),
 });
 
 /**
- * Router for the dashboard API: GET /api/reviews, /api/reviews/:id and /api/stats.
- * Read-only. CORS allows only the dashboard's origin.
+ * Router for the dashboard API: GET /api/reviews, /api/reviews/:id and /api/stats, plus
+ * POST /api/visit (anonymous page-view counting). CORS allows only the dashboard's origin.
  * @returns {import('express').Router}
  */
 export function createApiRouter({ authEnabled = envAuthEnabled } = {}) {
@@ -78,6 +98,28 @@ export function createApiRouter({ authEnabled = envAuthEnabled } = {}) {
     }
     return res.json({ data: await getAdminStats() });
   });
+
+  // One page view, sent by the site itself. Only JSON bodies are read, so another site cannot
+  // post here from a browser without a CORS preflight, which it fails. Admins are not counted.
+  // Logged per view: time, address, location, browser, OS, device, screen size, timezone,
+  // language and the GitHub login when signed in.
+  router.post(
+    '/visit',
+    express.json({ limit: '4kb' }),
+    validateBody(visitBody),
+    async (req, res) => {
+      if (!isAdmin(res.locals.access.user)) {
+        await trackVisit({
+          ...res.locals.body,
+          ip: req.ip,
+          userAgent: req.get('user-agent'),
+          headers: req.headers,
+          login: res.locals.access.user?.login ?? null,
+        });
+      }
+      res.status(204).end();
+    },
+  );
 
   return router;
 }

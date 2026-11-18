@@ -10,6 +10,13 @@ export {
 export { claimLimitNotice, getDayUsage, reserveUsage, utcDay } from './usageRepository.js';
 export { connectDb, disconnectDb, isDbConnected } from './connection.js';
 export {
+  forgetVisitSalt,
+  getVisitSalt,
+  getVisitStats,
+  listRecentVisits,
+  recordVisit,
+} from './visitRepository.js';
+export {
   countInstallations,
   recordInstallation,
   recordInstallationRemoved,

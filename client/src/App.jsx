@@ -1,5 +1,6 @@
 import { lazy, useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import { sendVisit } from './api/visits.js';
 import Layout from './components/Layout.jsx';
 import { SITE_URL } from './lib/links.js';
 import { DashboardPage, DemoPage } from './pages/DashboardRoutes.jsx';
@@ -19,11 +20,21 @@ function Canonical() {
   return null;
 }
 
+/** Count a page view on every route change (see api/visits.js). */
+function TrackVisit() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    sendVisit(pathname);
+  }, [pathname]);
+  return null;
+}
+
 /** Route table. The router itself is provided in main.jsx (and by tests). */
 export default function App() {
   return (
     <>
       <Canonical />
+      <TrackVisit />
       <Routes>
         <Route index element={<Home />} />
         <Route element={<Layout />}>

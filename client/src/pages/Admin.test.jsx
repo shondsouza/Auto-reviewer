@@ -25,7 +25,45 @@ describe('Admin page', () => {
     expect(within(stat('Active installations')).getByText('3')).toBeInTheDocument();
     expect(within(stat('Tokens used today')).getByText('42,000')).toBeInTheDocument();
     expect(within(stat('Helpful rate')).getByText('75%')).toBeInTheDocument();
-    expect(screen.getAllByRole('row')).toHaveLength(15); // header + 14 days
+    const daily = screen.getByRole('heading', { name: 'Last 14 days' }).closest('section');
+    expect(within(daily).getAllByRole('row')).toHaveLength(15); // header + 14 days
+  });
+
+  it('shows visitor counts, top pages, referrers and each recent visit in detail', async () => {
+    mockApi({ '/api/admin/stats': { data: sampleAdminStats() }, '/api/me': { data: {} } });
+    open();
+    expect(await screen.findByRole('heading', { name: 'Visitors' })).toBeInTheDocument();
+    const stat = (label) => screen.getByText(label).closest('div');
+    expect(within(stat('Visits today')).getByText('9')).toBeInTheDocument();
+    expect(within(stat('Visitors, 7 days')).getByText('21')).toBeInTheDocument();
+    expect(screen.getByText('(direct)')).toBeInTheDocument();
+
+    const table = screen.getByRole('table', { name: 'Recent visits' });
+    const [, row] = within(table).getAllByRole('row');
+    for (const text of [
+      '203.0.113.7',
+      'Bengaluru, KA, IN',
+      'Mobile',
+      'Safari 17',
+      'iOS 17.5',
+      '390x844',
+      'Asia/Kolkata',
+      'en-IN',
+      'news.ycombinator.com',
+      '1a2b3c4d',
+    ]) {
+      expect(within(row).getByText(text)).toBeInTheDocument();
+    }
+  });
+
+  it('still renders when the server sends no visitor data', async () => {
+    mockApi({
+      '/api/admin/stats': { data: sampleAdminStats({ visitors: undefined }) },
+      '/api/me': { data: {} },
+    });
+    open();
+    expect(await screen.findByRole('heading', { name: 'Visitors' })).toBeInTheDocument();
+    expect(screen.getAllByText('No visits yet.').length).toBeGreaterThan(0);
   });
 
   it('shows "Not found" to a non-admin (the API answers 404)', async () => {

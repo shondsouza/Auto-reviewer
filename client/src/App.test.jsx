@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { sendVisit } from './api/visits.js';
 import App from './App.jsx';
 import { mockApi, samplePage, sampleStats } from './test/mockApi.js';
 
@@ -99,5 +101,56 @@ describe('App routing', () => {
     expect(screen.getByRole('heading', { name: 'Privacy', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'What is stored' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Privacy' })[0]).toHaveAttribute('href', '/privacy');
+  });
+});
+
+describe('visit beacon', () => {
+  const visits = (fetchMock) =>
+    fetchMock.mock.calls
+      .filter(([u]) => new URL(String(u)).pathname === '/api/visit')
+      .map(([, init]) => ({ ...init, body: JSON.parse(init.body) }));
+
+  it('sends one POST per page with the browser details, the first marked as the entry', async () => {
+    const fetchMock = mockApi({ '/api/visit': { status: 204, body: {} } });
+    render(
+      <MemoryRouter initialEntries={['/nowhere']}>
+        <App />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(visits(fetchMock)).toHaveLength(1));
+    const [first] = visits(fetchMock);
+    expect(first.method).toBe('POST');
+    expect(first.keepalive).toBe(true);
+    expect(first.body).toMatchObject({
+      path: '/nowhere',
+      entry: true,
+      timezone: expect.any(String),
+      screen: expect.stringMatching(/^\d+x\d+$/),
+      language: expect.any(String),
+    });
+
+    await userEvent.click(screen.getByRole('link', { name: /back to the dashboard/i }));
+    await waitFor(() => expect(visits(fetchMock)).toHaveLength(2));
+    expect(visits(fetchMock)[1].body).toMatchObject({ path: '/dashboard' });
+    expect(visits(fetchMock)[1].body.entry).toBeUndefined();
+  });
+
+  it('does not count the admin page, or the same page twice in a row', () => {
+    const fetchMock = mockApi({});
+    sendVisit('/admin');
+    sendVisit('/demo');
+    sendVisit('/demo');
+    expect(visits(fetchMock).map((v) => v.body.path)).toEqual(['/demo']);
+  });
+
+  it('never breaks the page when the request fails', async () => {
+    mockApi({ '/api/visit': new TypeError('offline') });
+    render(
+      <MemoryRouter initialEntries={['/nowhere']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Page not found')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 0)); // let the failed request settle
   });
 });

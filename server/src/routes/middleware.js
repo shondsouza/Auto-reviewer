@@ -36,6 +36,17 @@ export const validateQuery = (schema) => validate(schema, 'query');
  */
 export const validateParams = (schema) => validate(schema, 'params');
 
+/**
+ * Middleware: validate req.body with a Zod schema (parsed values in `res.locals.body`).
+ * A missing or non-JSON body is validated as an empty object.
+ * @param {import('zod').ZodType} schema
+ * @returns {import('express').RequestHandler}
+ */
+export const validateBody = (schema) => (req, res, next) => {
+  req.body ??= {};
+  return validate(schema, 'body')(req, res, next);
+};
+
 /** Respond 404 JSON for any route nothing else handled. */
 export function notFound(_req, res) {
   res.status(404).json(errorBody('NOT_FOUND', 'Route not found'));
