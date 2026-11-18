@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loginUrl, logout } from '../api/me.js';
+import { forgetMe } from '../hooks/useMe.js';
 
 const button =
   'inline-flex min-h-9 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 text-sm transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-series';
@@ -40,6 +41,7 @@ export default function AccountMenu({ me, returnTo }) {
     setFailed(false);
     try {
       await logout();
+      forgetMe();
       window.location.assign('/'); // a fresh load, so nothing from the session lingers on screen
     } catch {
       setFailed(true);

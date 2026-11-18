@@ -44,7 +44,7 @@ export default function Layout() {
       <header className="sticky top-0 z-20 px-3 pt-3 sm:px-4 sm:pt-4">
         <div className="glass mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-full pl-4 pr-2">
           <Link
-            to="/"
+            to={me?.user ? '/dashboard' : '/'}
             className={`inline-flex min-h-9 items-center gap-2 rounded-full text-base font-semibold tracking-tight ${focus}`}
           >
             <Logo />

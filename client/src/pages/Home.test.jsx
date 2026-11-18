@@ -1,4 +1,4 @@
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import App from '../App.jsx';
@@ -112,6 +112,46 @@ describe('routing', () => {
     renderAt('/privacy', member);
     await screen.findByText('octocat');
     expect(screen.queryByRole('link', { name: /install free/i })).toBeNull();
+  });
+
+  it('points the header logo at the dashboard for a signed-in user, and home for a visitor', async () => {
+    renderAt('/privacy', member);
+    await screen.findByText('octocat');
+    expect(screen.getByRole('link', { name: 'AutoReviewer' })).toHaveAttribute(
+      'href',
+      '/dashboard',
+    );
+  });
+
+  it('points the header logo home for a visitor', async () => {
+    renderAt('/privacy', visitor);
+    await screen.findAllByRole('link', { name: 'Sign in with GitHub' });
+    expect(screen.getByRole('link', { name: 'AutoReviewer' })).toHaveAttribute('href', '/');
+  });
+
+  it('does not flash the landing page at "/" for a browser that was signed in last time', () => {
+    localStorage.setItem('autoreviewer:signed-in', '1');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('heading', landingH1)).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(/opening your dashboard/i);
+  });
+
+  it('remembers the hint after a lookup, and drops it after a logged-out answer', async () => {
+    renderAt('/dashboard', member);
+    await screen.findByText('octocat');
+    expect(localStorage.getItem('autoreviewer:signed-in')).toBe('1');
+    cleanup();
+    renderAt('/', visitor);
+    await screen.findAllByRole('link', { name: 'Sign in with GitHub' });
+    expect(localStorage.getItem('autoreviewer:signed-in')).toBe('0');
   });
 
   it('links the dashboard header to the demo for visitors', async () => {
