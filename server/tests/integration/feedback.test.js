@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createApp } from '../../src/app.js';
 import { applyAccessChange, resetAccessChanges } from '../../src/services/accessChanges.js';
 import { isAdmin } from '../../src/services/admin.js';
+import { addAdmin, removeAdmin } from '../../src/store/index.js';
 import { collectFeedback } from '../../src/services/collectFeedback.js';
 import { getStats } from '../../src/services/dashboard.js';
 import { Installation } from '../../src/store/installationModel.js';
@@ -202,16 +203,37 @@ describe('helpful rate in stats', () => {
   });
 });
 
+const ADMIN_EMAIL = 'owner@example.com';
+
 describe('admin view', () => {
   let app;
   beforeAll(() => {
     app = createApp({ isDbConnected: () => true });
   });
 
-  it('isAdmin compares logins case-insensitively and rejects logged-out', () => {
-    expect(isAdmin({ login: 'BOSS' }, ['boss'])).toBe(true);
-    expect(isAdmin({ login: 'eve' }, ['boss'])).toBe(false);
-    expect(isAdmin(null, ['boss'])).toBe(false);
+  beforeEach(async () => {
+    await addAdmin(ADMIN_EMAIL);
+  });
+
+  it('isAdmin trusts only the flag the access middleware sets', () => {
+    expect(isAdmin({ id: 8, login: 'owner', isAdmin: true })).toBe(true);
+    expect(isAdmin({ id: 8, login: 'owner' })).toBe(false);
+    expect(isAdmin({ id: 8, login: 'owner', isAdmin: 'true' })).toBe(false);
+    expect(isAdmin(null)).toBe(false);
+  });
+
+  it('is 404 for a session whose email is not on the admin list', async () => {
+    const other = await loginAs({ userId: 7, login: 'eve', adminEmail: 'eve@example.com' });
+    const res = await request(app).get('/api/admin/stats').set('Cookie', other.cookie);
+    expect(res.status).toBe(404);
+  });
+
+  it('stops admin access as soon as the email is removed from the list', async () => {
+    const boss = await loginAs({ userId: 8, login: 'owner', adminEmail: ADMIN_EMAIL });
+    const get = () => request(app).get('/api/admin/stats').set('Cookie', boss.cookie);
+    expect((await get()).status).toBe(200);
+    await removeAdmin(ADMIN_EMAIL);
+    expect((await get()).status).toBe(404);
   });
 
   it('is 404 for a logged-out visitor, identical to an unknown route', async () => {
@@ -239,7 +261,7 @@ describe('admin view', () => {
       ],
     });
     await Installation.create({ _id: 1, accountLogin: 'acct', installedAt: new Date() });
-    const boss = await loginAs({ userId: 8, login: 'Boss' });
+    const boss = await loginAs({ userId: 8, login: 'owner', adminEmail: ADMIN_EMAIL });
     const res = await request(app).get('/api/admin/stats').set('Cookie', boss.cookie);
     expect(res.status).toBe(200);
     const { data } = res.body;
@@ -256,7 +278,7 @@ describe('admin view', () => {
   });
 
   it('/api/me reports isAdmin', async () => {
-    const boss = await loginAs({ userId: 8, login: 'boss' });
+    const boss = await loginAs({ userId: 8, login: 'owner', adminEmail: ADMIN_EMAIL });
     const eve = await loginAs({ userId: 7, login: 'eve' });
     const get = (c) => request(app).get('/api/me').set('Cookie', c.cookie);
     expect((await get(boss)).body.data.isAdmin).toBe(true);

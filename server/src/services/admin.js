@@ -11,9 +11,11 @@ import { helpfulOf } from './dashboard.js';
 const DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** True when this signed-in user is listed in ADMIN_GITHUB_LOGINS. */
-export const isAdmin = (user, admins = env.ADMIN_GITHUB_LOGINS) =>
-  Boolean(user) && admins.includes(String(user.login).toLowerCase());
+/**
+ * True when this signed-in user's verified GitHub email is on the admin list in the database
+ * (the access middleware works that out per request; see routes/access.js).
+ */
+export const isAdmin = (user) => user?.isAdmin === true;
 
 /**
  * Operator numbers: installs, activity per day, quota used today, helpful rate and site visits.

@@ -63,10 +63,12 @@ export function createApiRouter({ authEnabled = envAuthEnabled } = {}) {
   // is limited to what that person may see.
   router.get('/me', (_req, res) => {
     const { user, repoIds, truncated, degraded, demoRepos } = res.locals.access;
+    // The admin flag is reported once, below, not inside `user`.
+    const { isAdmin: _flag, ...publicUser } = user ?? {};
     res.json({
       data: {
         authEnabled,
-        user,
+        user: user ? publicUser : null,
         repoCount: repoIds.length,
         accessTruncated: truncated,
         accessDegraded: degraded,

@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { getAdminStats } from '../../src/services/admin.js';
+import { addAdmin } from '../../src/store/index.js';
 import { VisitLog } from '../../src/store/visitLogModel.js';
 import { Visit } from '../../src/store/visitModel.js';
 import { loginAs } from '../helpers/auth.js';
@@ -101,7 +102,8 @@ describe('POST /api/visit', () => {
   });
 
   it('does not count admins or bots', async () => {
-    const boss = await loginAs({ userId: 8, login: 'boss' });
+    await addAdmin('owner@example.com');
+    const boss = await loginAs({ userId: 8, login: 'owner', adminEmail: 'owner@example.com' });
     expect((await visit({ path: '/' }, { cookie: boss.cookie })).status).toBe(204);
     expect((await visit({ path: '/' }, { ua: 'Googlebot/2.1' })).status).toBe(204);
     expect(await VisitLog.countDocuments()).toBe(0);

@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "smee": "node --env-file=.env scripts/smee.js",
-    "smoke:llm": "node --env-file=.env scripts/smoke-llm.js"
+    "smoke:llm": "node --env-file=.env scripts/smoke-llm.js",
+    "admin": "node --env-file=.env scripts/admin.js"
   },
   "type": "module",
   "private": "true",

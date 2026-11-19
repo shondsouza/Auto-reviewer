@@ -6,6 +6,7 @@ import { SESSION_COOKIE, STATE_COOKIE } from '../../src/auth/cookies.js';
 import { hashSessionId } from '../../src/auth/crypto.js';
 import { createApp } from '../../src/app.js';
 import { createAuthRouter } from '../../src/routes/auth.js';
+import { addAdmin } from '../../src/store/index.js';
 import { Session } from '../../src/store/sessionModel.js';
 import { loginAs } from '../helpers/auth.js';
 import { startTestDb } from '../helpers/mongo.js';
@@ -275,6 +276,74 @@ describe('GET /auth/callback', () => {
       ids.push(valueOf(cookieNamed(res, SESSION_COOKIE)));
     }
     expect(ids[0]).not.toBe(ids[1]);
+  });
+});
+
+describe('admin check at sign-in', () => {
+  /** Sign in through the real callback, with GitHub answering /user/emails as given. */
+  const signIn = async (emailsReply) => {
+    const { state, stateCookie } = await startLogin('/');
+    mockGithubLogin();
+    const scope = nock('https://api.github.com').get('/user/emails');
+    if (emailsReply instanceof Error) scope.replyWithError(emailsReply.message);
+    else scope.reply(...emailsReply);
+    const res = await request(app)
+      .get('/auth/callback')
+      .query({ code: 'good-code', state })
+      .set('Cookie', stateCookie);
+    expect(res.status).toBe(302);
+    const cookie = `${SESSION_COOKIE}=${valueOf(cookieNamed(res, SESSION_COOKIE))}`;
+    const me = await request(app).get('/api/me').set('Cookie', cookie);
+    const stored = await Session.findOne().lean();
+    return { me: me.body.data, stored };
+  };
+
+  beforeEach(async () => {
+    await addAdmin('Owner@Example.com');
+  });
+
+  it('makes the user an admin when a verified GitHub email is on the list', async () => {
+    const { me, stored } = await signIn([
+      200,
+      [
+        { email: 'other@example.com', verified: true, primary: true },
+        { email: 'OWNER@example.com', verified: true, primary: false },
+      ],
+    ]);
+    expect(me.isAdmin).toBe(true);
+    expect(me.user).not.toHaveProperty('isAdmin');
+    expect(stored.adminEmail).toBe('owner@example.com');
+    expect(JSON.stringify(stored)).not.toContain('other@example.com');
+  });
+
+  it('ignores an unverified email, even one on the list', async () => {
+    const { me, stored } = await signIn([
+      200,
+      [{ email: 'owner@example.com', verified: false, primary: true }],
+    ]);
+    expect(me.isAdmin).toBe(false);
+    expect(stored.adminEmail).toBeUndefined();
+  });
+
+  it('stores no email at all for someone who is not on the list', async () => {
+    const { me, stored } = await signIn([
+      200,
+      [{ email: 'eve@example.com', verified: true, primary: true }],
+    ]);
+    expect(me.isAdmin).toBe(false);
+    expect(JSON.stringify(stored)).not.toContain('eve@example.com');
+  });
+
+  it('still signs the user in, as a non-admin, when GitHub refuses the email list', async () => {
+    const { me } = await signIn([403, { message: 'Resource not accessible by integration' }]);
+    expect(me.user.login).toBe('octocat');
+    expect(me.isAdmin).toBe(false);
+  });
+
+  it('still signs the user in when the email request fails outright', async () => {
+    const { me } = await signIn(new Error('socket hang up'));
+    expect(me.user.login).toBe('octocat');
+    expect(me.isAdmin).toBe(false);
   });
 });
 

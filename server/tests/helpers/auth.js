@@ -7,11 +7,17 @@ import { saveSessionAccess } from '../../src/store/index.js';
  * repositories they can access, so no GitHub call happens unless the test ages the cache.
  * @returns {Promise<{ cookie: string, sessionId: string }>} `cookie` is a ready-made Cookie header
  */
-export async function loginAs({ userId = 42, login = 'octocat', repoIds = [] } = {}) {
+export async function loginAs({
+  userId = 42,
+  login = 'octocat',
+  repoIds = [],
+  adminEmail = null,
+} = {}) {
   const { id } = await startSession({
     user: { id: userId, login, avatarUrl: `https://avatars.githubusercontent.com/u/${userId}` },
     accessToken: `gho_test_token_${userId}`,
     expiresInSec: 28800,
+    adminEmail,
   });
   await saveSessionAccess(
     // saveSessionAccess is keyed by the hashed id

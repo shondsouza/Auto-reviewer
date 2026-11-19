@@ -122,7 +122,7 @@ Optional: point a free uptime pinger at `/health` every 10 minutes to keep the s
 | `/dashboard`   | Your own reviews. A visitor who is not signed in is sent to `/demo`.                                                                                                                   |
 | `/reviews/:id` | One review's findings.                                                                                                                                                                 |
 | `/privacy`     | The privacy page.                                                                                                                                                                      |
-| `/admin`       | Aggregate usage, for `ADMIN_GITHUB_LOGINS` only.                                                                                                                                       |
+| `/admin`       | Aggregate usage, for emails on the `admins` list only.                                                                                                                                       |
 
 The dashboard shows totals, reviews per day, issues by severity and category, and a filterable review history. Filters and the page number live in the URL, so a filtered view can be shared. The dashboard pages are loaded on demand, so the landing page does not download the chart library.
 
@@ -163,7 +163,7 @@ Set the target with a repository variable: Settings, Secrets and variables, Acti
 
 - **Feedback:** every inline comment ends with a line asking for a 👍 or 👎 reaction. When a pull request closes, the server lists that PR's review comments once (GitHub includes a reaction summary on each) and stores the 👍/👎 counts per comment. Only counts are stored, never who reacted. Reactions added after the PR closes, or on PRs that are never closed, are not counted.
 - **Helpful rate:** the dashboard shows 👍 / (👍 + 👎) as "based on N votes", scoped like every other number (you only see votes on repositories you can access).
-- **Admin view:** set `ADMIN_GITHUB_LOGINS` (comma-separated GitHub logins) on Render. Those users get `GET /api/admin/stats` and the `/admin` page: current and total installations, installations active in the last 14 days, PRs and files reviewed per day, quota used today, and the helpful rate. Aggregates only: no repository names, paths or comment text. Everyone else gets the same 404 as an unknown URL.
+- **Admin view:** admins are the email addresses in the `admins` MongoDB collection (`npm run admin -- list | add <email> | remove <email>` in `server/`). At sign-in the user's verified GitHub emails are checked against it (needs the GitHub App's *Email addresses: read* account permission); only a matching email is kept on the session, and the list is re-checked on every request, so removing an email takes effect immediately. Admins get `GET /api/admin/stats` and the `/admin` page: current and total installations, installations active in the last 14 days, PRs and files reviewed per day, quota used today, and the helpful rate. Aggregates only: no repository names, paths or comment text. Everyone else gets the same 404 as an unknown URL.
 - **Installations record:** `installation` webhooks feed an `installations` collection (account login and type, installed and removed dates). On uninstall the account name is erased and only the dates remain.
 
 ## What it deliberately does not do

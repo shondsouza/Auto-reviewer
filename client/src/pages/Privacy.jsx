@@ -62,7 +62,9 @@ export default function Privacy() {
         <p>
           One caveat: the finding text is written by the AI and can quote short pieces of the code
           it is commenting on. When you sign in, a session (your GitHub login, avatar and an
-          encrypted access token) is stored so you stay signed in. Data is stored in MongoDB Atlas.
+          encrypted access token) is stored so you stay signed in. At sign-in your verified email
+          addresses are read from GitHub only to check them against the site&apos;s admin list; they
+          are not stored. Data is stored in MongoDB Atlas.
         </p>
         <p>
           Each inline comment asks for a 👍 or 👎 reaction. When the pull request closes, the number

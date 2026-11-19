@@ -98,6 +98,24 @@ export async function fetchUser(token) {
 }
 
 /**
+ * The user's verified email addresses, lower-cased, used only to check the admin list at sign-in.
+ * Needs the GitHub App's "Email addresses: read" account permission. Never fails a login: any
+ * error (permission not granted, GitHub down) returns [], which simply means "not an admin".
+ * @returns {Promise<string[]>}
+ */
+export async function fetchVerifiedEmails(token) {
+  try {
+    const list = await get(token, '/user/emails');
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((e) => e?.verified === true && typeof e.email === 'string')
+      .map((e) => e.email.trim().toLowerCase());
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The ids of every repository this user can access through installations of this App.
  * GitHub filters by the user's own permissions, which is why this (and not "the installation
  * id") is what review access is based on: an organisation member may be able to reach an

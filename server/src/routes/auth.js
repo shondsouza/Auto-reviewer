@@ -8,10 +8,11 @@ import {
   stateCookieOptions,
 } from '../auth/cookies.js';
 import { parseCookies, safeEqual, safeReturnTo, sign, unsign } from '../auth/crypto.js';
-import { authorizeUrl, exchangeCode, fetchUser } from '../auth/github.js';
+import { authorizeUrl, exchangeCode, fetchUser, fetchVerifiedEmails } from '../auth/github.js';
 import { endSession, startSession } from '../auth/session.js';
 import { authEnabled as envAuthEnabled, env } from '../config/env.js';
 import { logger } from '../config/logger.js';
+import { findAdminEmail } from '../store/index.js';
 import { errorBody } from './middleware.js';
 
 const STATE_SEP = '|';
@@ -67,7 +68,9 @@ export function createAuthRouter({ authEnabled = envAuthEnabled, secureCookies }
     try {
       const { accessToken, expiresInSec } = await exchangeCode({ code, redirectUri });
       const user = await fetchUser(accessToken);
-      const { id, expiresAt } = await startSession({ user, accessToken, expiresInSec });
+      // Only a match against the admin list is kept; the email addresses themselves are not.
+      const adminEmail = await findAdminEmail(await fetchVerifiedEmails(accessToken));
+      const { id, expiresAt } = await startSession({ user, accessToken, expiresInSec, adminEmail });
       // Signing in again replaces the old session instead of leaving it alive until it expires.
       await endSession(parseCookies(req.headers.cookie)[SESSION_COOKIE]).catch(() => {});
       res.cookie(SESSION_COOKIE, id, sessionCookieOptions({ secure: secureCookies, expiresAt }));

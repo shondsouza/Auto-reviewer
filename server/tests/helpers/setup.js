@@ -28,7 +28,6 @@ Object.assign(process.env, {
   GITHUB_CLIENT_ID: 'test-client-id',
   GITHUB_CLIENT_SECRET: 'test-client-secret',
   SESSION_SECRET: 'test-session-secret-0123456789abcdef0123456789',
-  ADMIN_GITHUB_LOGINS: 'Boss, other-admin',
   // Space LLM requests by 1 ms in tests; the production default (2 s) would only slow them down.
   LLM_MIN_INTERVAL_MS: '1',
   // Short, so the "GitHub never answers" test finishes quickly; mocked replies are instant.

@@ -1,4 +1,5 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import { Admin } from '../../src/store/adminModel.js';
 import { connectDb, disconnectDb } from '../../src/store/index.js';
 import { Review } from '../../src/store/reviewModel.js';
 import { Usage } from '../../src/store/usageModel.js';
@@ -25,6 +26,7 @@ export async function startTestDb() {
         Usage.deleteMany({}),
         Visit.deleteMany({}),
         VisitLog.deleteMany({}),
+        Admin.deleteMany({}),
       ]).then(() => forgetVisitSalt()),
     async stop() {
       await disconnectDb();

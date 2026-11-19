@@ -10,6 +10,9 @@ const sessionSchema = new Schema(
     userId: { type: Number, required: true },
     login: { type: String, required: true },
     avatarUrl: String,
+    // Set only when one of the user's verified GitHub emails is on the admin list at sign-in.
+    // Other users' emails are never stored.
+    adminEmail: String,
     token: { type: String, required: true },
     // Repositories the user could access when last checked, so most requests need no GitHub call.
     repoIds: { type: [Number], default: [] },

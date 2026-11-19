@@ -7,6 +7,13 @@ export {
   findSession,
   saveSessionAccess,
 } from './sessionRepository.js';
+export {
+  addAdmin,
+  findAdminEmail,
+  isAdminEmail,
+  listAdmins,
+  removeAdmin,
+} from './adminRepository.js';
 export { claimLimitNotice, getDayUsage, reserveUsage, utcDay } from './usageRepository.js';
 export { connectDb, disconnectDb, isDbConnected } from './connection.js';
 export {

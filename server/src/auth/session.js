@@ -19,7 +19,10 @@ export const ACCESS_TTL_MS = 5 * 60 * 1000;
  * Create a session for a freshly authenticated user.
  * @returns {Promise<{ id: string, expiresAt: Date }>} `id` goes in the cookie; only its hash is stored
  */
-export async function startSession({ user, accessToken, expiresInSec }, now = new Date()) {
+export async function startSession(
+  { user, accessToken, expiresInSec, adminEmail = null },
+  now = new Date(),
+) {
   const lifetime = Math.min(MAX_SESSION_MS, expiresInSec ? expiresInSec * 1000 : MAX_SESSION_MS);
   const expiresAt = new Date(now.getTime() + lifetime);
   const id = newSessionId();
@@ -28,6 +31,7 @@ export async function startSession({ user, accessToken, expiresInSec }, now = ne
     userId: user.id,
     login: user.login,
     avatarUrl: user.avatarUrl,
+    ...(adminEmail ? { adminEmail } : {}),
     token: encryptToken(accessToken, env.SESSION_SECRET),
     expiresAt,
   });

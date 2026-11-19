@@ -1,6 +1,7 @@
 import { SESSION_COOKIE, clearOptions, sessionCookieOptions } from '../auth/cookies.js';
 import { parseCookies } from '../auth/crypto.js';
 import { loadSession, resolveRepoAccess } from '../auth/session.js';
+import { isAdminEmail } from '../store/index.js';
 import { authEnabled as envAuthEnabled, env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 
@@ -45,6 +46,8 @@ export function createAccessMiddleware({
               id: session.userId,
               login: session.login,
               avatarUrl: session.avatarUrl ?? null,
+              // Re-checked on every request, so removing an email from the list takes effect at once.
+              isAdmin: await isAdminEmail(session.adminEmail),
             };
             access.repoIds = repoAccess.repoIds;
             access.truncated = repoAccess.truncated;

@@ -36,8 +36,6 @@ services:
         value: 'false'
       - key: REVIEW_RETENTION_DAYS
         value: '90'
-      - key: ADMIN_GITHUB_LOGINS # comma-separated GitHub logins
-        sync: false
       - key: DAILY_FILES_PER_INSTALLATION
         value: '10'
       - key: DAILY_GROQ_TOKENS
