@@ -13,6 +13,10 @@ export const utcDay = (now = new Date()) => now.toISOString().slice(0, 10);
  * @returns {Promise<boolean>} true when the increment was applied
  */
 async function incrementWithin(id, field, amount, max, now) {
+  // The filter only guards an existing counter: on the first use of the day there is no
+  // document yet, so the upsert would insert one already over the limit. An amount that can
+  // never fit is refused up front instead.
+  if (amount > max) return false;
   try {
     await Usage.updateOne(
       { _id: id, [field]: { $lte: max - amount } },

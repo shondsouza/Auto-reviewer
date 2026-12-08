@@ -16,8 +16,12 @@ export function useFetch(fetcher) {
 
   useEffect(() => {
     const controller = new AbortController();
+    // A cancelled request is ignored whichever way it settles: a loader that does not honour
+    // the signal can still resolve after a newer request and must not overwrite its result.
     fetcher(controller.signal).then(
-      (data) => setResult({ fetcher, attempt, data, error: null }),
+      (data) => {
+        if (!controller.signal.aborted) setResult({ fetcher, attempt, data, error: null });
+      },
       (error) => {
         if (!controller.signal.aborted) setResult({ fetcher, attempt, data: null, error });
       },
