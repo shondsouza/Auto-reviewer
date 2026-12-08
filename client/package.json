@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "format:check": "prettier --check ."
   },
   "type": "module",
   "private": "true",

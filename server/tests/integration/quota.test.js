@@ -1,7 +1,7 @@
 import nock from 'nock';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { claimLimitNotice, reserveUsage } from '../../src/store/index.js';
+import { claimLimitNotice, getDayUsage, reserveUsage } from '../../src/store/index.js';
 import { Usage } from '../../src/store/usageModel.js';
 import { Review } from '../../src/store/reviewModel.js';
 import { startTestDb } from '../helpers/mongo.js';
@@ -10,11 +10,12 @@ import {
   HEAD_SHA,
   mockGroqByFile,
   mockPrFiles,
+  mockReviewPost,
   REVIEW_PATH,
   runWebhookToCompletion,
   sourceFile,
 } from '../helpers/pipeline.js';
-import { API } from '../helpers/github.js';
+import { API, prFile } from '../helpers/github.js';
 import { loadFixture, postWebhook } from '../helpers/webhook.js';
 
 let db;
@@ -68,9 +69,44 @@ describe('reserveUsage', () => {
     expect(results.filter((r) => r.ok)).toHaveLength(2);
   });
 
+  it('refuses a first file of the day that is bigger than the whole token budget', async () => {
+    expect(await reserve({ estTokens: 1001 })).toEqual({ ok: false, reason: 'global' });
+    // Nothing was spent: the budget is still whole and the file was given back.
+    expect(await getDayUsage()).toMatchObject({ tokens: 0, files: 0 });
+    expect(await reserve({ estTokens: 1000 })).toEqual({ ok: true });
+  });
+
+  it('refuses everything when a cap is zero', async () => {
+    expect(await reserve({ caps: { ...caps, installationFiles: 0 } })).toEqual({
+      ok: false,
+      reason: 'installation',
+    });
+    expect(await reserve({ caps: { ...caps, globalTokens: 0 } })).toEqual({
+      ok: false,
+      reason: 'global',
+    });
+  });
+
   it('records an expiry so old counters disappear', async () => {
     await reserve();
     expect((await Usage.findOne().lean()).expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('getDayUsage', () => {
+  it('is all zeros on a day with no reviews', async () => {
+    expect(await getDayUsage()).toEqual({ tokens: 0, installations: 0, files: 0 });
+  });
+
+  it('sums files per installation and reads the global token count for that day only', async () => {
+    const day = new Date('2026-11-17T12:00:00Z');
+    await reserve({ now: day, estTokens: 150 });
+    await reserve({ now: day, estTokens: 250 });
+    await reserve({ now: day, installationId: 2, estTokens: 100 });
+    await reserve({ now: new Date('2026-11-16T12:00:00Z'), installationId: 3 });
+    await claimLimitNotice({ repoId: 9, prNumber: 1, now: day }); // not a quota counter
+
+    expect(await getDayUsage(day)).toEqual({ tokens: 500, installations: 2, files: 3 });
   });
 });
 
@@ -174,5 +210,26 @@ describe('daily limit inside the pipeline', () => {
     expect(review.filesFailed).toEqual([{ path: 'src/b.js', error: 'daily_limit_reached' }]);
     expect(posted.bodies.some((b) => /daily review limit/i.test(b.body))).toBe(true);
     expect(posted.bodies).toHaveLength(2);
+    // The summary itself names the limit: on a second push the same day it is the only notice.
+    const summary = posted.bodies[0].body;
+    expect(summary).toContain('1 file could not be reviewed (the daily review limit was reached)');
+    expect(summary).not.toContain('AI providers');
+  });
+
+  it('spends no quota on a file that only deletes lines (no LLM call is made)', async () => {
+    mockPrFiles([
+      prFile('src/a.js', {
+        additions: 0,
+        deletions: 2,
+        patch: '@@ -1,3 +1,1 @@\n keep\n-gone1\n-gone2',
+      }),
+    ]);
+    const stats = mockGroqByFile({});
+    mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+    expect(stats.requests).toBe(0);
+    expect(outcome.filesReviewed).toEqual([{ path: 'src/a.js', provider: null }]);
+    expect(await getDayUsage()).toEqual({ tokens: 0, installations: 0, files: 0 });
   });
 });
