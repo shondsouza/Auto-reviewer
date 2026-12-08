@@ -27,7 +27,7 @@ describe('hostile file names', () => {
     const body = buildSummary({
       reviewed: 1,
       skipped: [{ path: evil, reason: 'lock_file' }],
-      failed: 0,
+      failed: [],
       comments: [],
       totalFindings: 0,
       providers: ['groq'],

@@ -26,6 +26,13 @@ export const SKIP_RULES = [
         f.path,
       ),
   },
+  // GitHub also omits the patch when the content did not change, as in a pure `git mv`: that
+  // is not a diff too large to show, so it gets its own reason. (files.js maps a missing patch
+  // to null.)
+  {
+    reason: 'renamed',
+    test: (f) => f.status === 'renamed' && f.patch === null && f.additions + f.deletions === 0,
+  },
   // GitHub omits the patch for binary files and for diffs it considers too large.
   { reason: 'no_patch', test: (f) => f.patch === null },
   { reason: 'too_large', test: (f, maxDiffChars) => f.patch.length > maxDiffChars },

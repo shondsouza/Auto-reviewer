@@ -31,7 +31,8 @@ export default function Layout() {
   const { pathname, search } = useLocation();
   const returnTo = `${pathname}${search}`;
   // Someone who is signed in and already has the App on a repository does not need the pitch.
-  const showInstall = !(me?.user && me.repoCount > 0);
+  // Nor does someone whose repositories could not be checked: their count of 0 means "unknown".
+  const showInstall = !(me?.user && (me.repoCount > 0 || me.accessDegraded));
   return (
     <div className="relative isolate flex min-h-screen flex-col">
       <Backdrop />

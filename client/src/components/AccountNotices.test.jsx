@@ -66,6 +66,15 @@ describe('AccountNotices', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/could not be reached/);
   });
 
+  it('does not say the App is not installed when the repositories could not be checked', () => {
+    // A degraded check reports repoCount 0 because nothing could be read, not because the App
+    // is missing: only the "could not be reached" notice is true.
+    renderNotices({ ...base, user, repoCount: 0, accessDegraded: true });
+    expect(screen.queryByText(/not installed on any of your repositories/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Install it on a repository' })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(/could not be reached/);
+  });
+
   it('says when the repository list was cut at the safety limit', () => {
     renderNotices({ ...base, user, accessTruncated: true });
     expect(screen.getByRole('status')).toHaveTextContent(/first 1,000/);

@@ -17,4 +17,12 @@ describe('createDeliveryCache', () => {
     expect(cache.isDuplicate('b')).toBe(true);
     expect(cache.isDuplicate('a')).toBe(false);
   });
+
+  it('forget lets the same id through again', () => {
+    const cache = createDeliveryCache();
+    cache.isDuplicate('a');
+    cache.forget('a');
+    expect(cache.isDuplicate('a')).toBe(false);
+    expect(cache.isDuplicate('a')).toBe(true);
+  });
 });

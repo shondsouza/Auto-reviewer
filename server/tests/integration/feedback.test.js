@@ -110,6 +110,27 @@ describe('collectFeedback', () => {
     expect(review.feedbackCheckedAt).toBeInstanceOf(Date);
   });
 
+  it('matches on the line of the reviewed commit after a later push moved the comment', async () => {
+    const id = await seedPosted(); // findings stored at src/a.js:2 and src/a.js:9
+    mockInstallationToken(987654);
+    nock(API)
+      .get(COMMENTS_PATH)
+      .query(true)
+      .reply(200, [
+        // A push added 7 lines above: GitHub now shows the first comment on line 9, which is
+        // the stored line of the second finding.
+        ghComment({ line: 9, original_line: 2, reactions: { '+1': 4, '-1': 0 } }),
+        ghComment({ line: 16, original_line: 9, reactions: { '+1': 0, '-1': 1 } }),
+      ]);
+
+    await collectFeedback(PR);
+    const review = await Review.findById(id).lean();
+    expect(review.comments.map((c) => c.reactions)).toEqual([
+      { up: 4, down: 0 },
+      { up: 0, down: 1 },
+    ]);
+  });
+
   it('keeps votes apart when two findings share a path and line', async () => {
     const id = await seedPosted({
       comments: [comment('critical', 'bug'), comment('warning', 'logic')], // both src/a.js:2

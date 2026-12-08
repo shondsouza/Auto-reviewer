@@ -76,6 +76,9 @@ export function createWebhookRouter({
           { err, deliveryId, type: result.access.type },
           'could not apply access change',
         );
+        // The id was recorded above (so concurrent copies stay de-duplicated); drop it, or the
+        // redelivery GitHub or start-up recovery sends would be ignored as a duplicate.
+        deliveries.forget(deliveryId);
         return res
           .status(500)
           .json({ error: { code: 'INTERNAL_ERROR', message: 'Could not process the event' } });

@@ -8,6 +8,7 @@ const MAX_PAGES = 10; // 1,000 review comments is far more than a PR of this bot
  * no request per comment. Only counts are read, never who reacted.
  * @param {{ installationId: number, owner: string, repo: string, prNumber: number }} params
  * @returns {Promise<{ reviewId: number, path: string, line: number|null, up: number, down: number }[]>}
+ *   `line` is the line in the commit the comment was posted on
  */
 export async function getReviewCommentReactions({ installationId, owner, repo, prNumber }) {
   const octokit = await getInstallationOctokit(installationId);
@@ -27,7 +28,10 @@ export async function getReviewCommentReactions({ installationId, owner, repo, p
       out.push({
         reviewId: c.pull_request_review_id,
         path: c.path,
-        line: c.line ?? c.original_line ?? null,
+        // The bot's comments are posted on (and stored with) lines of the reviewed commit, which
+        // is the comment's original commit. `line` is moved by later pushes (and is null once
+        // the line is gone), so it is only a fallback.
+        line: c.original_line ?? c.line ?? null,
         up: Number(c.reactions?.['+1'] ?? 0),
         down: Number(c.reactions?.['-1'] ?? 0),
       });

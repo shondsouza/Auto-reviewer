@@ -116,6 +116,22 @@ describe('uninstall deletes stored reviews', () => {
     expect(res.status).toBe(500);
   });
 
+  it('applies a redelivery of an access change that failed the first time', async () => {
+    const onAccessChange = vi.fn().mockRejectedValueOnce(new Error('db down')).mockResolvedValue();
+    const app = createApp({ onAccessChange });
+    const body = { action: 'deleted', ...payload() };
+    expect((await send(app, 'installation', body, 'u4b')).status).toBe(500);
+
+    const retry = await send(app, 'installation', body, 'u4b');
+    expect(retry.body).toEqual({ status: 'processed', type: 'installation_deleted' });
+    expect(onAccessChange).toHaveBeenCalledTimes(2);
+    // Once handled, the same delivery is a duplicate again.
+    expect((await send(app, 'installation', body, 'u4b')).body).toEqual({
+      status: 'ignored',
+      reason: 'duplicate_delivery',
+    });
+  });
+
   it('rejects a malformed uninstall payload with 400', async () => {
     const res = await send(createApp(), 'installation', { action: 'deleted' }, 'u5');
     expect(res.status).toBe(400);
