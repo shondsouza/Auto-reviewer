@@ -28,6 +28,10 @@ const CATEGORY_LABELS = {
 // The API refuses pages above this, so a larger number in the URL would only show an error.
 const MAX_PAGE = 10_000;
 const toPage = (value) => (/^[1-9]\d*$/.test(value ?? '') ? Math.min(Number(value), MAX_PAGE) : 1);
+// Same rule as the API (server/src/routes/api.js): anything else would only get a 400, and
+// "Try again" would repeat it forever. A mangled shared link falls back to all repositories.
+const REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/;
+const toRepo = (value) => (REPO_PATTERN.test(value ?? '') ? value : '');
 const linkButtonClass =
   'inline-flex min-h-9 items-center text-sm text-series underline focus-visible:outline-2 focus-visible:outline-series';
 
@@ -89,7 +93,9 @@ function StatsSection({ stats }) {
 function ReviewsSection({ reviews, filtered, onClear, onPage }) {
   const { data, error, loading, retry } = reviews;
   if (error) return <ErrorState error={error} onRetry={retry} />;
-  if (!data) return <LoadingState label="Loading reviews" />;
+  // While the next request is pending, `data` is still the previous response: an empty or
+  // past-end message based on it would be about the old filters or page, not the new ones.
+  if (!data || (loading && data.data.length === 0)) return <LoadingState label="Loading reviews" />;
   if (isPastEnd(data)) {
     // A bookmarked or shared link can outlive the reviews it pointed at (retention, uninstall):
     // this is not "no reviews yet", and the pagination controls would point nowhere useful.
@@ -143,7 +149,7 @@ export default function Dashboard({ title = 'Dashboard', demo = false }) {
   useDocumentTitle(title);
   const [params, setParams] = useSearchParams();
   const page = toPage(params.get('page'));
-  const repo = params.get('repo') ?? '';
+  const repo = toRepo(params.get('repo'));
   const severity = SEVERITIES.includes(params.get('severity')) ? params.get('severity') : '';
 
   const statsFetcher = useCallback((signal) => fetchStats(signal), []);
@@ -206,9 +212,11 @@ export default function Dashboard({ title = 'Dashboard', demo = false }) {
             onClear={() => update({ repo: '', severity: '', page: '1' })}
             onPage={(p) => update({ page: String(p) })}
           />
-          {reviews.data && !isPastEnd(reviews.data) && (
+          {/* Hidden while loading: the page count belongs to the previous response, which may be
+              for other filters. The current page is the one in the URL. */}
+          {reviews.data && !reviews.loading && !isPastEnd(reviews.data) && (
             <Pagination
-              page={reviews.data.pagination.page}
+              page={page}
               totalPages={reviews.data.pagination.totalPages}
               onPage={(p) => update({ page: String(p) })}
             />

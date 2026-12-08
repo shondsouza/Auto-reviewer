@@ -12,10 +12,12 @@ import { verifySignature } from './verifySignature.js';
  * Express router for POST /webhooks/github.
  * Order matters: verify signature -> route event -> validate payload -> dedupe -> 202.
  * Nothing slow happens here; GitHub gives up after 10 seconds.
- * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => void,
+ * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => boolean | void,
  *   onFeedback?: (pr: object) => void,
  *   reviewsPaused?: boolean,
  *   onAccessChange?: (change: import('../services/accessChanges.js').AccessChange) => Promise<void> }} deps
+ *   onReviewJob returns false when it refused the job (queue closed for shutdown); any other
+ *   value counts as accepted.
  * @returns {import('express').Router}
  */
 export function createWebhookRouter({
@@ -98,7 +100,15 @@ export function createWebhookRouter({
       return res.json({ status: 'ignored', reason: 'paused' });
     }
 
-    onReviewJob(result.job);
+    if (onReviewJob(result.job) === false) {
+      // Shutting down: answer as failed so GitHub marks the delivery failed and start-up recovery
+      // asks for it again. Drop the id too, or that redelivery would be ignored as a duplicate.
+      deliveries.forget(deliveryId);
+      logger.warn({ deliveryId, repo: result.job.repo }, 'review not queued: shutting down');
+      return res.status(503).json({
+        error: { code: 'SERVICE_UNAVAILABLE', message: 'Server is shutting down, try again' },
+      });
+    }
     logger.info({ deliveryId, repo: result.job.repo, pr: result.job.prNumber }, 'review queued');
     return res.status(202).json({ status: 'queued' });
   });

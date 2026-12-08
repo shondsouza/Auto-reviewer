@@ -53,14 +53,40 @@ export function notFound(_req, res) {
 }
 
 /**
+ * Stable codes and fixed messages for the client errors body-parser raises. The messages are
+ * our own: body-parser's (and JSON.parse's) can quote part of the body back.
+ */
+const BODY_ERRORS = {
+  'entity.parse.failed': [
+    'INVALID_BODY',
+    'Request body could not be parsed. Check that it is valid JSON',
+  ],
+  'charset.unsupported': ['UNSUPPORTED_MEDIA_TYPE', 'Request body charset is not supported'],
+  'encoding.unsupported': ['UNSUPPORTED_MEDIA_TYPE', 'Request body encoding is not supported'],
+};
+
+/**
  * Final error middleware: log the error, return a safe body (never a stack trace or message
  * from inside the app). Express recognises error middleware by its four arguments.
- * A body over the size limit is the client's mistake, not ours: answer 413 and log it quietly.
+ * A bad request body is the client's mistake, not ours: answer 4xx and log it at warn, so
+ * nobody can fill the error log or the 500 rate just by sending broken JSON.
  */
 export function errorHandler(err, _req, res, _next) {
   if (err?.type === 'entity.too.large' || err?.status === 413) {
     logger.warn({ limit: err.limit, length: err.length }, 'request body too large');
     return res.status(413).json(errorBody('PAYLOAD_TOO_LARGE', 'Request body is too large'));
+  }
+  // body-parser (via http-errors) sets `expose` only on errors that are safe to show the client.
+  const status = err?.status ?? err?.statusCode;
+  if (err?.expose === true && Number.isInteger(status) && status >= 400 && status < 500) {
+    const [code, message] =
+      BODY_ERRORS[err.type] ??
+      (status === 415
+        ? ['UNSUPPORTED_MEDIA_TYPE', 'Request body type is not supported']
+        : ['BAD_REQUEST', 'The request could not be processed']);
+    // Only the type and status are logged: the error message may contain part of the body.
+    logger.warn({ type: err.type, status }, 'rejected a bad request');
+    return res.status(status).json(errorBody(code, message));
   }
   logger.error({ err }, 'unhandled request error');
   res.status(500).json(errorBody('INTERNAL_ERROR', 'Something went wrong'));

@@ -3,14 +3,24 @@ import { createApp } from '../../src/app.js';
 import { API, mockInstallationToken, prFile } from './github.js';
 import { loadFixture, postWebhook } from './webhook.js';
 
+export const PR_PATH = '/repos/octocat/hello-world/pulls/42';
 export const FILES_PATH = '/repos/octocat/hello-world/pulls/42/files';
 export const REVIEW_PATH = '/repos/octocat/hello-world/pulls/42/reviews';
 export const HEAD_SHA = '9fceb02d0ae598e95dc970b74767f19372d61af8';
 export const GEMINI_PATH = /^\/v1beta\/models\/test-gemini-model:generateContent$/;
 
-/** Mock "list PR files" (single page). */
-export function mockPrFiles(files) {
+/**
+ * Mock "get PR", which the pipeline reads before the files to check the PR still points at the
+ * commit being reviewed. Pass another SHA to simulate a push that landed while the job waited.
+ */
+export function mockPrHead(sha = HEAD_SHA) {
   mockInstallationToken(987654);
+  return nock(API).get(PR_PATH).reply(200, { number: 42, head: { sha } });
+}
+
+/** Mock "list PR files" (single page), and the PR read that precedes it (head = HEAD_SHA). */
+export function mockPrFiles(files) {
+  mockPrHead();
   return nock(API).get(FILES_PATH).query(true).reply(200, files);
 }
 

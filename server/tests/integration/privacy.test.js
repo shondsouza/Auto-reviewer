@@ -3,7 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createApp } from '../../src/app.js';
 import { createReviewer } from '../../src/reviewer/reviewDiff.js';
 import { recoverMissedDeliveries } from '../../src/services/recoverDeliveries.js';
-import { resetAccessChanges, isAccessRemoved } from '../../src/services/accessChanges.js';
+import {
+  applyAccessChange,
+  isAccessRemoved,
+  resetAccessChanges,
+} from '../../src/services/accessChanges.js';
 import { reviewPullRequest } from '../../src/services/reviewPullRequest.js';
 import { backfillExpiry, claimReview } from '../../src/store/index.js';
 import { Review } from '../../src/store/reviewModel.js';
@@ -180,6 +184,14 @@ describe('uninstall deletes stored reviews', () => {
       'u11',
     );
     expect(isAccessRemoved({ installationId: 987654, repoId: 1296269 })).toBe(false);
+  });
+
+  it('a repository removed from one installation is not blocked under a new installation', async () => {
+    // Uninstall + reinstall gives a new installation id and arrives as `installation.created`,
+    // which never clears the old removal; the block must not carry over to the new id.
+    await applyAccessChange({ type: 'repos_removed', installationId: 100, repoIds: [42] });
+    expect(isAccessRemoved({ installationId: 200, repoId: 42 })).toBe(false);
+    expect(isAccessRemoved({ installationId: 100, repoId: 42 })).toBe(true);
   });
 
   it('still routes pull_request events to the review queue', async () => {

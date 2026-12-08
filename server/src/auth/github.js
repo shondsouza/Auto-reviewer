@@ -63,7 +63,12 @@ export async function exchangeCode({ code, redirectUri }) {
   };
 }
 
-async function get(token, path) {
+/**
+ * GET an API path with the user's token and return the response once its status is checked.
+ * Callers that need headers (the pagination Link) use this; everything else uses `get`.
+ * @returns {Promise<Response>}
+ */
+async function request(token, path) {
   let res;
   try {
     res = await fetch(`${API}${path}`, {
@@ -81,8 +86,15 @@ async function get(token, path) {
   if (res.status === 401)
     throw new GithubAuthError('TOKEN_REJECTED', 'GitHub rejected the user token');
   if (!res.ok) throw new GithubAuthError('GITHUB_ERROR', `GET ${path} answered ${res.status}`);
-  return res.json();
+  return res;
 }
+
+async function get(token, path) {
+  return (await request(token, path)).json();
+}
+
+/** True when GitHub's Link header says there is a further page (`rel="next"`). */
+const hasNextPage = (res) => /\brel="next"/.test(res.headers.get('link') ?? '');
 
 /** @returns {Promise<{ id: number, login: string, avatarUrl: string|null }>} */
 export async function fetchUser(token) {
@@ -128,19 +140,28 @@ export async function fetchAccessibleRepoIds(token) {
   let truncated = installations.length > MAX_INSTALLATIONS;
 
   const ids = new Set();
-  for (const inst of installations.slice(0, MAX_INSTALLATIONS)) {
-    for (let page = 1; page <= Math.ceil(MAX_REPOS / PER_PAGE); page++) {
-      const { repositories = [] } = await get(
+  const maxPages = Math.ceil(MAX_REPOS / PER_PAGE);
+  scan: for (const inst of installations.slice(0, MAX_INSTALLATIONS)) {
+    for (let page = 1; page <= maxPages; page++) {
+      const res = await request(
         token,
         `/user/installations/${inst.id}/repositories?per_page=${PER_PAGE}&page=${page}`,
       );
+      const { repositories = [] } = await res.json();
       for (const r of repositories) if (Number.isInteger(r.id)) ids.add(r.id);
+      // Over the cap means something was cut; exactly at it does not (1,000 can be the whole
+      // list), so one more installation may be read just to find out.
+      if (ids.size > MAX_REPOS) {
+        truncated = true;
+        break scan;
+      }
       if (repositories.length < PER_PAGE) break;
-      if (page === Math.ceil(MAX_REPOS / PER_PAGE)) truncated = true;
-    }
-    if (ids.size >= MAX_REPOS) {
-      truncated = true;
-      break;
+      // A full last page says nothing about whether more exist: ask the Link header instead,
+      // so an installation with exactly 1,000 repositories is not flagged as cut.
+      if (page === maxPages && hasNextPage(res)) {
+        truncated = true;
+        break scan;
+      }
     }
   }
   return { repoIds: [...ids].slice(0, MAX_REPOS), truncated };

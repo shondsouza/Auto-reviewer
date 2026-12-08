@@ -82,6 +82,32 @@ describe('safe error responses', () => {
     const res = await postWebhook(app(), 'x'.repeat(1024 * 1024 + 10), { signature: null });
     expect(res.status).toBe(413);
   });
+
+  it('answers 400 (not 500) to malformed JSON, without echoing the body or logging an error', async () => {
+    const { logger } = await import('../../src/config/logger.js');
+    const error = vi.spyOn(logger, 'error');
+    try {
+      const res = await request(app())
+        .post('/api/visit')
+        .set('Content-Type', 'application/json')
+        .send('{"path": "/SECRET-FRAGMENT"');
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_BODY');
+      expect(res.text).not.toContain('SECRET-FRAGMENT');
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('answers 415 (not 500) to a body in an unsupported charset', async () => {
+    const res = await request(app())
+      .post('/api/visit')
+      .set('Content-Type', 'application/json; charset=klingon')
+      .send('{"path":"/"}');
+    expect(res.status).toBe(415);
+    expect(res.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+  });
 });
 
 describe('webhook delivery id', () => {

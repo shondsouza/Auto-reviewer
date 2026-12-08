@@ -22,16 +22,24 @@ const reviewQueue = createQueue({ name: 'review', concurrency: 1 });
 
 /**
  * Put a review job on the review queue. Returns immediately.
+ * Returns false when the queue no longer accepts jobs (it was closed for shutdown, while requests
+ * on kept-alive connections are still being answered). The caller must then not report the
+ * delivery as handled, or GitHub never sends it again and the commit is never reviewed.
  * @param {ReviewJob} job
- * @returns {void}
+ * @returns {boolean} whether the job was accepted
  */
 export function enqueueReview(job) {
+  if (reviewQueue.closed) {
+    logger.warn({ deliveryId: job.deliveryId }, 'review queue closed, job refused');
+    return false;
+  }
   reviewQueue
     .add(() => reviewPullRequest(job))
     .catch((err) => {
       // reviewPullRequest is meant never to throw; this is the last safety net against unhandled rejections.
       logger.error({ err, deliveryId: job.deliveryId }, 'review job crashed');
     });
+  return true;
 }
 
 /**

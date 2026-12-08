@@ -4,7 +4,7 @@ import { logger } from './config/logger.js';
 import { drainReviewQueue } from './services/enqueueReview.js';
 import { backfillRepoIds } from './services/backfillRepoIds.js';
 import { recoverMissedDeliveries } from './services/recoverDeliveries.js';
-import { backfillExpiry, connectDb, disconnectDb } from './store/index.js';
+import { backfillExpiry, connectDb, disconnectDb, failInterruptedReviews } from './store/index.js';
 
 const SHUTDOWN_DEADLINE_MS = 28_000; // Render kills the process 30 s after SIGTERM
 
@@ -31,6 +31,10 @@ logger.info('connected to MongoDB');
 backfillExpiry(env.REVIEW_RETENTION_DAYS).catch((err) =>
   logger.warn({ err }, 'expiry backfill failed'),
 );
+// A review the last shutdown cut off would otherwise show "in progress" until retention deletes it.
+failInterruptedReviews()
+  .then((count) => count > 0 && logger.info({ count }, 'marked interrupted reviews as failed'))
+  .catch((err) => logger.warn({ err }, 'could not mark interrupted reviews'));
 
 const server = createApp().listen(env.PORT, () => {
   logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'AutoReviewer server listening');

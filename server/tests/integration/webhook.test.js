@@ -40,6 +40,13 @@ describe('POST /webhooks/github', () => {
     );
   });
 
+  it('treats a payload without repository.private as private (fail closed)', async () => {
+    const payload = loadFixture('pull_request.opened');
+    delete payload.repository.private;
+    await postWebhook(app, payload, { delivery: 'priv-missing' });
+    expect(onReviewJob).toHaveBeenCalledWith(expect.objectContaining({ repoPrivate: true }));
+  });
+
   it('rejects a pull_request payload without a repository id', async () => {
     const payload = loadFixture('pull_request.opened');
     delete payload.repository.id;
@@ -119,6 +126,20 @@ describe('POST /webhooks/github', () => {
       await postWebhook(app, payload, { delivery: 'one' });
       const res = await postWebhook(app, payload, { delivery: 'two' });
       expect(res.status).toBe(202);
+      expect(onReviewJob).toHaveBeenCalledTimes(2);
+    });
+
+    it('answers 503 when the review queue refused the job, and accepts the redelivery', async () => {
+      // Shutdown: the queue is closed but kept-alive connections still deliver webhooks.
+      onReviewJob.mockReturnValueOnce(false);
+      const payload = loadFixture('pull_request.opened');
+      const refused = await postWebhook(app, payload, { delivery: 'during-shutdown' });
+      expect(refused.status).toBe(503);
+      expect(refused.body.error.code).toBe('SERVICE_UNAVAILABLE');
+
+      // The id was not kept as handled, so start-up recovery's redelivery is queued.
+      const retry = await postWebhook(app, payload, { delivery: 'during-shutdown' });
+      expect(retry.status).toBe(202);
       expect(onReviewJob).toHaveBeenCalledTimes(2);
     });
 

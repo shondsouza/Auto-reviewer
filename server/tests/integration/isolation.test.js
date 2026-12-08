@@ -281,6 +281,53 @@ describe('access follows GitHub', () => {
     expect(me.body.data.accessDegraded).toBe(true);
   });
 
+  it('backs off for 30 s after GitHub fails, still failing closed, then asks again', async () => {
+    const { DEGRADED_BACKOFF_MS, loadSession, resolveRepoAccess } =
+      await import('../../src/auth/session.js');
+    const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
+    await aged(alice.sessionId);
+    nock('https://api.github.com').get('/user/installations').query(true).reply(403);
+    expect((await get('/api/me', alice.cookie)).body.data.accessDegraded).toBe(true);
+
+    // Within the backoff: no GitHub call, and still degraded (not a fresh, empty list).
+    const early = nock('https://api.github.com').get(/.*/).query(true).reply(500);
+    const res = await get('/api/reviews', alice.cookie);
+    expect(titles(res)).toEqual([]);
+    const me = await get('/api/me', alice.cookie);
+    expect(me.body.data.accessDegraded).toBe(true);
+    expect(me.body.data.repoCount).toBe(0);
+    expect(early.isDone()).toBe(false);
+    nock.cleanAll();
+
+    // After the backoff GitHub is asked again, and a success restores access.
+    mockAccess([A.repoId]);
+    const session = await loadSession(alice.sessionId);
+    const later = new Date(Date.now() + DEGRADED_BACKOFF_MS + 1000);
+    expect(await resolveRepoAccess(session, later)).toEqual({
+      repoIds: [A.repoId],
+      truncated: false,
+      degraded: false,
+      revoked: false,
+    });
+  });
+
+  it("shares one GitHub check between a page's parallel requests", async () => {
+    const { loadSession, resolveRepoAccess } = await import('../../src/auth/session.js');
+    const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [] });
+    await aged(alice.sessionId);
+    const session = await loadSession(alice.sessionId);
+    let count = 0;
+    nock('https://api.github.com')
+      .get('/user/installations')
+      .query(true)
+      .reply(502)
+      .persist()
+      .on('request', () => (count += 1));
+    const results = await Promise.all([1, 2, 3].map(() => resolveRepoAccess(session)));
+    expect(results.every((r) => r.degraded && r.repoIds.length === 0)).toBe(true);
+    expect(count).toBe(1);
+  });
+
   it('ends the session when GitHub rejects the token (the user revoked the app)', async () => {
     const alice = await loginAs({ userId: 1, login: 'alice', repoIds: [A.repoId] });
     await aged(alice.sessionId);

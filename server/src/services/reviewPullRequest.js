@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import { getPullRequestFiles, postReview } from '../github/index.js';
+import { getPullRequestFiles, getPullRequestHeadSha, postReview } from '../github/index.js';
 import { filterFiles, rankComments, reviewDiff } from '../reviewer/index.js';
 import {
   claimLimitNotice,
@@ -15,6 +15,9 @@ import { logFileFailures, logReviewFailed, safeError } from './failureLog.js';
 import { FAILURE_NOTICE, LIMIT_NOTICE, buildSummary } from './summary.js';
 
 const DAILY_LIMIT = 'daily_limit_reached';
+// The PR moved on to a newer commit before this job started. Stored as a "failed" review (the
+// final statuses are completed, partial and failed) but it is not a fault, so it is not logged as one.
+const SUPERSEDED = 'superseded';
 
 /**
  * @typedef {Object} ReviewOutcome
@@ -28,7 +31,8 @@ const DAILY_LIMIT = 'daily_limit_reached';
  * @property {string[]} providers LLM providers that served at least one file
  * @property {number} durationMs
  * @property {number|null} githubReviewId
- * @property {string|null} error short reason when status is "failed"
+ * @property {string|null} error short reason when status is "failed"; "superseded" = a newer
+ *   commit was pushed before the review started, so nothing was posted (that commit has its own job)
  */
 
 /** @returns {ReviewOutcome} an empty outcome; callers override what they know */
@@ -108,6 +112,16 @@ async function tryPostLimitNotice(job) {
 }
 
 async function run(job, startedAt) {
+  // The files endpoint has no ref: it always returns the diff at the PR's current head, while
+  // the review is pinned to job.headSha. If the author pushed again while this job waited in the
+  // queue, the line numbers would belong to the newer commit and the comments would land on the
+  // wrong lines. The newer push queued its own job, so this one ends without posting anything.
+  const currentHead = await getPullRequestHeadSha(job);
+  if (currentHead.toLowerCase() !== job.headSha.toLowerCase()) {
+    logger.info({ deliveryId: job.deliveryId }, 'a newer commit was pushed, nothing posted');
+    return outcomeOf(startedAt, { status: 'failed', error: SUPERSEDED });
+  }
+
   const files = await getPullRequestFiles(job);
   const { reviewable, skipped } = filterFiles(files);
 
@@ -128,7 +142,9 @@ async function run(job, startedAt) {
   const filesReviewed = results
     .filter((r) => !r.error)
     .map((r) => ({ path: r.path, provider: r.provider }));
-  const providers = [...new Set(results.map((r) => r.provider).filter(Boolean))];
+  // From the reviewed files only: a provider that answered with unusable output for a file
+  // (`invalid_output`) is named on that failed result but reviewed nothing.
+  const providers = [...new Set(filesReviewed.map((f) => f.provider).filter(Boolean))];
   const base = { filesReviewed, filesSkipped: skipped, filesFailed, providers };
 
   if (filesReviewed.length === 0) {
@@ -194,7 +210,8 @@ async function persist(reviewId, outcome, where) {
 }
 
 /**
- * The whole pipeline for one PR: claim, fetch files, filter, review each, rank, post, save.
+ * The whole pipeline for one PR: claim, check the PR still points at the commit, fetch files,
+ * filter, review each, rank, post, save.
  * Never throws: any failure is logged and returned as a "failed" outcome, so one bad PR
  * cannot crash the worker or leave an unhandled rejection.
  * @param {import('./enqueueReview.js').ReviewJob} job
@@ -233,7 +250,9 @@ export async function reviewPullRequest(job) {
 
   logger.info({ ...where, reviewId }, 'review started');
   const outcome = await runSafely(job, startedAt, where);
-  if (outcome.status === 'failed') logReviewFailed(job, outcome.error);
+  if (outcome.status === 'failed' && outcome.error !== SUPERSEDED) {
+    logReviewFailed(job, outcome.error);
+  }
   logFileFailures(job, outcome.filesFailed);
   await persist(reviewId, outcome, where);
   logger.info(

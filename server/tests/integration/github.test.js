@@ -1,6 +1,6 @@
 import nock from 'nock';
 import { describe, expect, it } from 'vitest';
-import { getPullRequestFiles } from '../../src/github/index.js';
+import { getPullRequestFiles, getPullRequestHeadSha } from '../../src/github/index.js';
 import { API, mockInstallationToken, prFile } from '../helpers/github.js';
 
 const params = { installationId: 111, owner: 'octocat', repo: 'hello-world', prNumber: 42 };
@@ -82,5 +82,29 @@ describe('getPullRequestFiles', () => {
     await expect(getPullRequestFiles({ ...params, installationId: 222 })).rejects.toMatchObject({
       status: 401,
     });
+  });
+});
+
+describe('getPullRequestHeadSha', () => {
+  const prPath = '/repos/octocat/hello-world/pulls/42';
+
+  it("returns the PR's current head commit, read as the installation", async () => {
+    mockInstallationToken(111);
+    nock(API, { reqheaders: { authorization: 'token ghs_faketoken' } })
+      .get(prPath)
+      .reply(200, { number: 42, head: { sha: 'abc123', ref: 'feature' } });
+    expect(await getPullRequestHeadSha(params)).toBe('abc123');
+  });
+
+  it('passes GitHub errors through with their status', async () => {
+    mockInstallationToken(111);
+    nock(API).get(prPath).reply(404, { message: 'Not Found' });
+    await expect(getPullRequestHeadSha(params)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('rejects a response without a head SHA', async () => {
+    mockInstallationToken(111);
+    nock(API).get(prPath).reply(200, { number: 42 });
+    await expect(getPullRequestHeadSha(params)).rejects.toThrow();
   });
 });

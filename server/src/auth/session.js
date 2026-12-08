@@ -14,6 +14,31 @@ import { GithubAuthError, fetchAccessibleRepoIds } from './github.js';
 export const MAX_SESSION_MS = 8 * 60 * 60 * 1000;
 /** How long the list of repositories a user can reach is trusted before asking GitHub again. */
 export const ACCESS_TTL_MS = 5 * 60 * 1000;
+/**
+ * After GitHub fails (anything but a rejected token), how long to wait before asking it again.
+ * Without this, a rate-limited user would ask GitHub on every request and stay rate-limited.
+ */
+export const DEGRADED_BACKOFF_MS = 30 * 1000;
+
+/**
+ * Session id -> time (ms) before which GitHub is not asked again. Kept in this process, not on
+ * the session, so a failed refresh is never saved where it could later be read back as a
+ * fresh, successful and empty list (which would hide the "access degraded" notice). After a
+ * restart, or on another instance, the worst case is one early retry.
+ */
+const degradedUntil = new Map();
+/** Session id -> the refresh in flight, so a page's parallel requests share one GitHub check. */
+const inFlight = new Map();
+
+/** The fail-closed answer: no repositories, and the UI shows its "access degraded" notice. */
+const degraded = () => ({ repoIds: [], truncated: false, degraded: true, revoked: false });
+
+/** Start the backoff for one session, and drop expired entries so the map cannot only grow. */
+function backOff(sessionId, now) {
+  const t = now.getTime();
+  for (const [id, until] of degradedUntil) if (until <= t) degradedUntil.delete(id);
+  degradedUntil.set(sessionId, t + DEGRADED_BACKOFF_MS);
+}
 
 /**
  * Create a session for a freshly authenticated user.
@@ -52,7 +77,9 @@ export async function loadSession(rawId) {
 /**
  * Which repositories this session's user can access, refreshed from GitHub at most every
  * 5 minutes. Fails closed: if GitHub cannot be asked, the answer is "none" (demo data only),
- * never the old list. A rejected token or an undecryptable one ends the session.
+ * never the old list, and GitHub is left alone for 30 seconds before the next try (still
+ * "none", still `degraded`, in the meantime). A rejected token or an undecryptable one ends
+ * the session.
  * @returns {Promise<{ repoIds: number[], truncated: boolean, degraded: boolean, revoked: boolean }>}
  */
 export async function resolveRepoAccess(session, now = new Date()) {
@@ -65,6 +92,22 @@ export async function resolveRepoAccess(session, now = new Date()) {
       revoked: false,
     };
   }
+  const retryAt = degradedUntil.get(session.id);
+  if (retryAt !== undefined) {
+    if (now.getTime() < retryAt) return degraded();
+    degradedUntil.delete(session.id);
+  }
+
+  let pending = inFlight.get(session.id);
+  if (!pending) {
+    pending = refreshRepoAccess(session, now).finally(() => inFlight.delete(session.id));
+    inFlight.set(session.id, pending);
+  }
+  return pending;
+}
+
+/** Ask GitHub for the session's repositories and save them; see resolveRepoAccess. */
+async function refreshRepoAccess(session, now) {
   const revoke = async () => {
     await deleteSession(session.id);
     return { repoIds: [], truncated: false, degraded: false, revoked: true };
@@ -84,6 +127,7 @@ export async function resolveRepoAccess(session, now = new Date()) {
   } catch (err) {
     if (err instanceof GithubAuthError && err.code === 'TOKEN_REJECTED') return revoke();
     logger.warn({ code: err.code, userId: session.userId }, 'could not refresh repository access');
-    return { repoIds: [], truncated: false, degraded: true, revoked: false };
+    backOff(session.id, now);
+    return degraded();
   }
 }

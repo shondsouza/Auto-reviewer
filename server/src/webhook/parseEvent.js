@@ -86,7 +86,9 @@ export function parseEvent(eventName, deliveryId, payload) {
       deliveryId,
       installationId: p.installation.id,
       repoId: p.repository.id,
-      repoPrivate: p.repository.private ?? false,
+      // Fail closed: a payload without the flag is treated as private, so its code only goes to
+      // providers approved for private repositories.
+      repoPrivate: p.repository.private ?? true,
       owner: p.repository.owner.login,
       repo: p.repository.name,
       prNumber: p.number,

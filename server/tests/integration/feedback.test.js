@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createApp } from '../../src/app.js';
 import { applyAccessChange, resetAccessChanges } from '../../src/services/accessChanges.js';
 import { isAdmin } from '../../src/services/admin.js';
-import { addAdmin, removeAdmin } from '../../src/store/index.js';
+import { addAdmin, getAdminReviewStats, removeAdmin } from '../../src/store/index.js';
 import { collectFeedback } from '../../src/services/collectFeedback.js';
 import { getStats } from '../../src/services/dashboard.js';
 import { Installation } from '../../src/store/installationModel.js';
@@ -12,7 +12,7 @@ import { Review } from '../../src/store/reviewModel.js';
 import { loginAs } from '../helpers/auth.js';
 import { API, mockInstallationToken } from '../helpers/github.js';
 import { startTestDb } from '../helpers/mongo.js';
-import { comment, seedReview } from '../helpers/seed.js';
+import { comment, daysAgo, seedReview } from '../helpers/seed.js';
 import { loadFixture, postWebhook } from '../helpers/webhook.js';
 
 const COMMENTS_PATH = '/repos/octocat/hello-world/pulls/42/comments';
@@ -296,6 +296,22 @@ describe('admin view', () => {
     for (const secret of ['secret-org', 'secret-repo', 'src/a.js', 'UNIQUE-COMMENT-TEXT', 'acct']) {
       expect(text).not.toContain(secret);
     }
+  });
+
+  it('counts distinct pull requests per day, not one per reviewed commit', async () => {
+    const today = daysAgo(0);
+    const yesterday = daysAgo(1);
+    // PR 5 pushed three times today, the same number in another repository, and PR 6.
+    for (let i = 0; i < 3; i++) await seedReview({ prNumber: 5, createdAt: today });
+    await seedReview({ prNumber: 5, repoFullName: 'octocat/other', createdAt: today });
+    await seedReview({ prNumber: 6, createdAt: today });
+    // A push to PR 5 yesterday counts on that day too.
+    await seedReview({ prNumber: 5, createdAt: yesterday });
+
+    const { perDay } = await getAdminReviewStats({ since: daysAgo(7) });
+    const day = (d) => perDay.find((p) => p.date === d.toISOString().slice(0, 10));
+    expect(day(today)).toEqual({ date: today.toISOString().slice(0, 10), prs: 3, files: 5 });
+    expect(day(yesterday)).toMatchObject({ prs: 1, files: 1 });
   });
 
   it('/api/me reports isAdmin', async () => {
