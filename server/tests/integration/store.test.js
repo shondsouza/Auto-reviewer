@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   claimReview,
   completeReview,
+  failInterruptedReviews,
   failReview,
   findReviewById,
   isDbConnected,
@@ -162,6 +163,33 @@ describe('claimReview', () => {
       Array.from({ length: 6 }, (_, i) => claimReview(job({ deliveryId: `r${i}` }))),
     );
     expect(results.filter(Boolean)).toEqual([id]);
+  });
+});
+
+describe('failInterruptedReviews (start-up)', () => {
+  it('marks reviews left in progress by an earlier process as failed with error "interrupted"', async () => {
+    const stale = await claimReview(job());
+    await aged(stale, 11 * 60 * 1000);
+    const recent = await claimReview(job({ headSha: 'c'.repeat(40) }));
+    await aged(recent, 60 * 1000); // possibly running on another instance right now
+    const done = await claimReview(job({ headSha: 'd'.repeat(40) }));
+    await completeReview(done, outcome());
+    await aged(done, 60 * 60 * 1000);
+
+    expect(await failInterruptedReviews()).toBe(1);
+
+    expect(await Review.findById(stale).lean()).toMatchObject({
+      status: 'failed',
+      error: 'interrupted',
+    });
+    expect((await Review.findById(recent).lean()).status).toBe('in_progress');
+    expect((await Review.findById(done).lean()).status).toBe('completed');
+    // Failed is final but can be claimed again, so a redelivery of that commit still gets a review.
+    expect(await claimReview(job({ deliveryId: 'redelivered' }))).toBe(stale);
+  });
+
+  it('does nothing when no review is in progress', async () => {
+    expect(await failInterruptedReviews()).toBe(0);
   });
 });
 

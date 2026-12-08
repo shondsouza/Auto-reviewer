@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { sendVisit } from './api/visits.js';
 import App from './App.jsx';
 import { mockApi, samplePage, sampleStats } from './test/mockApi.js';
@@ -127,6 +127,16 @@ describe('App routing', () => {
 });
 
 describe('visit beacon', () => {
+  // Router navigations are transitions, so a page view is committed (and counted) only once the
+  // lazy page has loaded. Load the pages up front so a busy test run does not outlast waitFor.
+  beforeAll(() =>
+    Promise.all([
+      import('./pages/Dashboard.jsx'),
+      import('./pages/ReviewDetail.jsx'),
+      import('./pages/Admin.jsx'),
+    ]),
+  );
+
   const visits = (fetchMock) =>
     fetchMock.mock.calls
       .filter(([u]) => new URL(String(u)).pathname === '/api/visit')

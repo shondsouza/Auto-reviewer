@@ -11,7 +11,7 @@
       "source": "/auth/:path*",
       "destination": "https://pr-sentinel-server.onrender.com/auth/:path*"
     },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

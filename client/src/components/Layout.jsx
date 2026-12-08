@@ -5,6 +5,7 @@ import { INSTALL_URL, SOURCE_URL } from '../lib/links.js';
 import { focusRing as focus } from '../lib/ui.js';
 import AccountMenu from './AccountMenu.jsx';
 import AccountNotices from './AccountNotices.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import LoadingState from './LoadingState.jsx';
 import Logo from './Logo.jsx';
 
@@ -117,9 +118,11 @@ export default function Layout() {
         tabIndex={-1}
         className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-4 outline-none"
       >
-        <Suspense fallback={<LoadingState label="Loading page" />}>
-          <Outlet context={{ me }} />
-        </Suspense>
+        <ErrorBoundary resetKey={pathname}>
+          <Suspense fallback={<LoadingState label="Loading page" />}>
+            <Outlet context={{ me }} />
+          </Suspense>
+        </ErrorBoundary>
       </main>
       <footer className="border-t border-white/[0.06]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-ink-3">

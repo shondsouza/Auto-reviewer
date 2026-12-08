@@ -19,11 +19,21 @@ export function formatCommentBody(c) {
   return lines.join('\n');
 }
 
+/**
+ * Model text squeezed onto one line: runs of whitespace and control characters become one space.
+ * The message comes from the LLM, which a prompt-injected diff can steer; a newline in it would
+ * end the list item and let it add a heading or paragraph to the bot's own review body.
+ */
+const oneLine = (text) =>
+  String(text)
+    .replace(/[\s\p{Cc}]+/gu, ' ')
+    .trim();
+
 /** Fallback when GitHub rejects the inline comments: list the findings in the review body instead. */
 function formatFindingsList(comments) {
   const items = comments.map(
     (c) =>
-      `- ${inlineCode(`${c.path}:${c.line}`)} ${SEVERITY_LABEL[c.severity]} · ${c.category}: ${c.message}`,
+      `- ${inlineCode(`${c.path}:${c.line}`)} ${SEVERITY_LABEL[c.severity]} · ${c.category}: ${oneLine(c.message)}`,
   );
   return ['**Findings** (could not be attached to the diff lines):', ...items].join('\n');
 }
@@ -31,8 +41,11 @@ function formatFindingsList(comments) {
 /**
  * Post one PR review: inline comments on the RIGHT (new) side of the diff plus a summary body.
  * Always `event: COMMENT`, so the bot can never approve or block a PR.
- * The review is pinned to `headSha`, the commit that was actually reviewed, so a push that
- * lands mid-review cannot shift the lines the comments point at.
+ * The review is pinned to `headSha`, and the comments' line numbers are read against that
+ * commit. This function cannot check that they came from its diff: `GET /pulls/{n}/files` has
+ * no ref and always returns the PR's current head, so the caller must confirm the head is still
+ * `headSha` before fetching the files (reviewPullRequest does), or the lines point at another
+ * version of the file.
  * If GitHub rejects the inline comments (422: a line is not part of the diff), it retries as
  * a summary-only review with the findings listed in the body, so a review is never lost.
  * @param {{ installationId: number, owner: string, repo: string, prNumber: number,

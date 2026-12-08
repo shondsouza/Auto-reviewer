@@ -41,6 +41,9 @@ jobs:
       - name: Check /health
         id: health
         continue-on-error: true
+        # An explicit `shell: bash` runs the step with `-o pipefail`; the default shell does not,
+        # so the step would take tee's exit status (always 0) and never report a failure.
+        shell: bash
         run: node server/scripts/check-health.js | tee result.txt
 
       - name: Sync the monitoring issue

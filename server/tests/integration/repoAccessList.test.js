@@ -52,20 +52,62 @@ describe('fetchAccessibleRepoIds', () => {
     expect(truncated).toBe(false);
   });
 
-  it('stops at 1,000 repositories and says it was cut', async () => {
+  // GitHub sends a Link header with rel="next" on every page that has a further page.
+  const link = (inst, page) => ({
+    Link: `<https://api.github.com/user/installations/${inst}/repositories?per_page=100&page=${page + 1}>; rel="next"`,
+  });
+  /** Mock `n` repositories for installation `inst`, paged as GitHub would (Link included). */
+  const mockRepos = (inst, n) => {
+    const pages = Math.max(1, Math.ceil(n / 100));
+    for (let page = 1; page <= Math.min(pages, 10); page++) {
+      const count = Math.min(100, n - (page - 1) * 100);
+      gh()
+        .get(`/user/installations/${inst}/repositories`)
+        .query({ per_page: '100', page: String(page) })
+        .reply(
+          200,
+          { repositories: repos(inst * 10_000 + page * 100, count) },
+          {
+            ...(page < pages ? link(inst, page) : {}),
+          },
+        );
+    }
+  };
+  const mockInstallations = (...ids) =>
     gh()
       .get('/user/installations')
       .query(true)
-      .reply(200, { installations: [{ id: 1 }] });
-    for (let page = 1; page <= 10; page++) {
-      gh()
-        .get('/user/installations/1/repositories')
-        .query({ per_page: '100', page: String(page) })
-        .reply(200, { repositories: repos(page * 1000, 100) });
-    }
+      .reply(200, { installations: ids.map((id) => ({ id })) });
+
+  it('stops at 1,000 repositories and says it was cut when there are more (1,001)', async () => {
+    mockInstallations(1);
+    mockRepos(1, 1001); // page 11 is never asked for: page 10's Link says it exists
     const { repoIds, truncated } = await fetchAccessibleRepoIds('tok');
     expect(repoIds).toHaveLength(1000);
     expect(truncated).toBe(true);
+    expect(nock.isDone()).toBe(true);
+  });
+
+  it('does not call exactly 1,000 repositories cut', async () => {
+    mockInstallations(1);
+    mockRepos(1, 1000);
+    const { repoIds, truncated } = await fetchAccessibleRepoIds('tok');
+    expect(repoIds).toHaveLength(1000);
+    expect(truncated).toBe(false);
+  });
+
+  it('across installations, flags 1,001 as cut but not 1,000 plus an empty installation', async () => {
+    mockInstallations(1, 2);
+    mockRepos(1, 1000);
+    mockRepos(2, 1);
+    expect(await fetchAccessibleRepoIds('tok')).toMatchObject({ truncated: true });
+
+    mockInstallations(1, 2);
+    mockRepos(1, 1000);
+    mockRepos(2, 0);
+    const { repoIds, truncated } = await fetchAccessibleRepoIds('tok');
+    expect(repoIds).toHaveLength(1000);
+    expect(truncated).toBe(false);
   });
 
   it('reports a rejected token distinctly from other failures', async () => {

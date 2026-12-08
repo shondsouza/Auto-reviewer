@@ -13,11 +13,17 @@ import {
  * restart drops both. Entries are small numbers; they are cleared when access is granted again.
  */
 const removedInstallations = new Set();
+// Keyed by installation and repository: a repo removed from one installation may be installed
+// again under a new installation (uninstall + reinstall arrives as `installation.created`, which
+// lists no repos), and that installation must not inherit the old block.
 const removedRepos = new Set();
+const repoKey = (installationId, repoId) => `${installationId}:${repoId}`;
 
-/** True when this installation or repository was uninstalled since the process started. */
+/** True when this installation, or this repository in it, was uninstalled since the process started. */
 export function isAccessRemoved({ installationId, repoId }) {
-  return removedInstallations.has(installationId) || removedRepos.has(repoId);
+  return (
+    removedInstallations.has(installationId) || removedRepos.has(repoKey(installationId, repoId))
+  );
 }
 
 /** Test helper: forget everything. */
@@ -50,7 +56,7 @@ export async function applyAccessChange(change) {
       break;
     }
     case 'repos_removed': {
-      for (const id of change.repoIds) removedRepos.add(id);
+      for (const id of change.repoIds) removedRepos.add(repoKey(change.installationId, id));
       const deleted = await deleteReviewsByRepoIds(change.installationId, change.repoIds);
       logger.info(
         { installationId: change.installationId, repos: change.repoIds.length, deleted },
@@ -68,7 +74,7 @@ export async function applyAccessChange(change) {
       });
       break;
     case 'repos_added':
-      for (const id of change.repoIds) removedRepos.delete(id);
+      for (const id of change.repoIds) removedRepos.delete(repoKey(change.installationId, id));
       break;
   }
   // Whoever is signed in sees the change on their next page load, not up to 5 minutes later.

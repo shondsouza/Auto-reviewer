@@ -184,6 +184,92 @@ describe('Dashboard', () => {
       expect(await screen.findByText('Add user lookup endpoint')).toBeInTheDocument();
       expect(paramsOf(fetchMock, '/api/reviews')).toEqual({ page: '1', limit: '20' });
     });
+
+    it('ignores a repo in the URL that the API would refuse', async () => {
+      const fetchMock = setup('/dashboard?repo=acme&severity=warning');
+      await screen.findByText('Add user lookup endpoint');
+      expect(paramsOf(fetchMock, '/api/reviews')).toEqual({
+        page: '1',
+        limit: '20',
+        severity: 'warning',
+      });
+      expect(screen.getByLabelText('Repository')).toHaveValue('');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
+  describe('while the next request loads', () => {
+    // Answers requests that match `held` only once release() is called.
+    const setup = (url, held) => {
+      let release;
+      const gate = new Promise((r) => {
+        release = r;
+      });
+      const fetchMock = mockApi({
+        '/api/stats': { data: sampleStats() },
+        '/api/reviews': (u) =>
+          u.searchParams.get('repo') === 'octocat/spoon-knife'
+            ? samplePage([])
+            : samplePage([sampleReviewItem()], {
+                total: 90,
+                totalPages: 5,
+                page: Number(u.searchParams.get('page') ?? 1),
+              }),
+      });
+      const answer = fetchMock.getMockImplementation();
+      fetchMock.mockImplementation(async (input) => {
+        const u = new URL(String(input));
+        if (u.pathname === '/api/reviews' && held(u)) await gate;
+        return answer(input);
+      });
+      renderAt(url);
+      return { fetchMock, release: () => release() };
+    };
+
+    it('does not show the previous page number, and pages from the URL', async () => {
+      const { fetchMock, release } = setup('/dashboard?page=3', (u) =>
+        u.searchParams.has('severity'),
+      );
+      expect(await screen.findByText('Page 3 of 5')).toBeInTheDocument();
+
+      await userEvent.selectOptions(screen.getByLabelText('Has issues of severity'), 'critical');
+      await waitFor(() =>
+        expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({
+          severity: 'critical',
+          page: '1',
+        }),
+      );
+      // The old response said page 3 of 5; its Next would ask for page 4 of the new filter.
+      expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+
+      release();
+      expect(await screen.findByText('Page 1 of 5')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+      await waitFor(() =>
+        expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({
+          severity: 'critical',
+          page: '2',
+        }),
+      );
+    });
+
+    it('does not flash "No reviews yet" after clearing a filter that matched nothing', async () => {
+      const { release } = setup(
+        '/dashboard?repo=octocat/spoon-knife',
+        (u) => !u.searchParams.has('repo'),
+      );
+      expect(await screen.findByText('No reviews match these filters')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+      expect(await screen.findByText('Loading reviews…')).toBeInTheDocument();
+      expect(screen.queryByText('No reviews yet')).toBeNull();
+      expect(screen.queryByText(/Install the GitHub App/)).toBeNull();
+      expect(screen.queryByText('No reviews match these filters')).toBeNull();
+
+      release();
+      expect(await screen.findByText('Add user lookup endpoint')).toBeInTheDocument();
+    });
   });
 
   describe('a page past the end', () => {

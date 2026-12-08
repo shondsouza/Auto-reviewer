@@ -87,6 +87,41 @@ describe('reserveUsage', () => {
     });
   });
 
+  describe('when the global token check fails with a database error', () => {
+    const dbError = () =>
+      Object.assign(new Error('timed out'), { name: 'MongoNetworkTimeoutError' });
+
+    /** Make the given calls of Usage.updateOne (1-based) reject; the others reach the database. */
+    function failUpdateCalls(...failing) {
+      const original = Usage.updateOne.bind(Usage);
+      let calls = 0;
+      return vi.spyOn(Usage, 'updateOne').mockImplementation((...args) => {
+        calls += 1;
+        return failing.includes(calls) ? Promise.reject(dbError()) : original(...args);
+      });
+    }
+
+    it('gives the installation file back and rethrows', async () => {
+      const spy = failUpdateCalls(2); // 1 = installation files, 2 = global tokens, 3 = give-back
+      try {
+        await expect(reserve()).rejects.toThrow('timed out');
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await getDayUsage()).toMatchObject({ tokens: 0, files: 0 });
+    });
+
+    it('still rethrows the original error when the give-back fails too', async () => {
+      const spy = failUpdateCalls(2, 3);
+      try {
+        await expect(reserve()).rejects.toThrow('timed out');
+        expect(spy).toHaveBeenCalledTimes(3);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   it('records an expiry so old counters disappear', async () => {
     await reserve();
     expect((await Usage.findOne().lean()).expiresAt.getTime()).toBeGreaterThan(Date.now());

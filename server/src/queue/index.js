@@ -22,6 +22,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  *   add: <T>(task: () => Promise<T>) => Promise<T>,
  *   onIdle: () => Promise<void>,
  *   close: (timeoutMs: number) => Promise<void>,
+ *   readonly closed: boolean,
  *   readonly size: number
  * }}
  */
@@ -105,6 +106,13 @@ export function createQueue({
     async close(timeoutMs) {
       closed = true;
       await Promise.race([this.onIdle(), sleep(timeoutMs)]);
+    },
+    /**
+     * True once close() was called. Lets a caller know synchronously that add() would reject,
+     * so it can report the refusal (e.g. answer a webhook with 503) instead of learning it later.
+     */
+    get closed() {
+      return closed;
     },
     get size() {
       return waiting.length + running;

@@ -111,8 +111,10 @@ describe('createQueue', () => {
       await new Promise((r) => setTimeout(r, 20));
       done = true;
     });
+    expect(q.closed).toBe(false);
     await q.close(1000);
     expect(done).toBe(true);
+    expect(q.closed).toBe(true); // known synchronously, before add() rejects
     await expect(q.add(async () => 1)).rejects.toThrow(/closed/);
   });
 

@@ -324,10 +324,13 @@ export async function getAdminReviewStats({ since }) {
           {
             $group: {
               _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'UTC' } },
-              prs: { $sum: 1 },
+              // A review is per commit (repo, PR, head SHA), so one PR pushed five times in a
+              // day is five reviews. Collect the distinct PRs and count those instead.
+              prKeys: { $addToSet: { repo: '$repoFullName', pr: '$prNumber' } },
               files: { $sum: { $size: { $ifNull: ['$filesReviewed', []] } } },
             },
           },
+          { $project: { prs: { $size: '$prKeys' }, files: 1 } },
           { $sort: { _id: 1 } },
         ],
         activeInstallations: [
@@ -374,6 +377,25 @@ export async function backfillExpiry(retentionDays) {
     { updatePipeline: true },
   );
 
+  return modifiedCount;
+}
+
+/**
+ * Mark reviews left "in_progress" by an earlier process as failed with error "interrupted".
+ * Runs at start-up: a shutdown drains the queue for less time than a review may take, and the
+ * webhook was already answered, so nothing redelivers it and the stale-claim takeover in
+ * claimReview only happens if the same commit arrives again. Without this the dashboard shows
+ * the review running until retention deletes it. Only claims older than STALE_CLAIM_MS are
+ * touched, the same line claimReview uses, so a review another live instance is running
+ * (claimed moments ago) is left alone.
+ * @param {Date} [now]
+ * @returns {Promise<number>} how many reviews were marked
+ */
+export async function failInterruptedReviews(now = new Date()) {
+  const { modifiedCount } = await Review.updateMany(
+    { status: 'in_progress', updatedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) } },
+    { $set: { status: 'failed', error: 'interrupted' } },
+  );
   return modifiedCount;
 }
 

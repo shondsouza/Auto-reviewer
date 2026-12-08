@@ -1,13 +1,16 @@
 import nock from 'nock';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Review } from '../../src/store/reviewModel.js';
 import { startTestDb } from '../helpers/mongo.js';
 import { prFile } from '../helpers/github.js';
 import { answer } from '../helpers/reviewer.js';
 import {
+  GEMINI_PATH,
   HEAD_SHA,
   mockGeminiDown,
   mockGroqByFile,
   mockPrFiles,
+  mockPrHead,
   mockReviewPost,
   runWebhookToCompletion,
   sourceFile,
@@ -239,8 +242,7 @@ describe('webhook to posted review (GitHub and LLM mocked)', () => {
   });
 
   it('never throws when listing the files fails', async () => {
-    const { mockInstallationToken } = await import('../helpers/github.js');
-    mockInstallationToken(987654);
+    mockPrHead();
     nock(API)
       .get('/repos/octocat/hello-world/pulls/42/files')
       .query(true)
@@ -250,5 +252,85 @@ describe('webhook to posted review (GitHub and LLM mocked)', () => {
     const { outcome } = await runWebhookToCompletion();
 
     expect(outcome).toMatchObject({ status: 'failed', error: 'github_error_404' });
+  });
+});
+
+describe('a push that lands while the job waits (the files endpoint has no ref)', () => {
+  const NEWER_SHA = 'b'.repeat(40);
+
+  it('ends the job as superseded: no files read, no LLM call, nothing posted', async () => {
+    mockPrHead(NEWER_SHA);
+    const files = nock(API)
+      .get('/repos/octocat/hello-world/pulls/42/files')
+      .query(true)
+      .reply(200, []);
+    const groq = mockGroqByFile({});
+    const post = mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(outcome).toMatchObject({ status: 'failed', error: 'superseded', githubReviewId: null });
+    expect(files.isDone()).toBe(false);
+    expect(groq.requests).toBe(0);
+    expect(post.bodies).toHaveLength(0);
+    // Stored as final, so the dashboard does not show it "in progress" forever.
+    const stored = await Review.findOne({ headSha: HEAD_SHA }).lean();
+    expect(stored).toMatchObject({ status: 'failed', error: 'superseded' });
+  });
+
+  it('compares the SHAs case-insensitively', async () => {
+    mockPrHead(HEAD_SHA.toUpperCase());
+    nock(API)
+      .get('/repos/octocat/hello-world/pulls/42/files')
+      .query(true)
+      .reply(200, [sourceFile('a.js')]);
+    mockGroqByFile({});
+    const post = mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(outcome.status).toBe('completed');
+    expect(post.bodies).toHaveLength(1);
+  });
+});
+
+describe('providers in the summary and the stored review', () => {
+  const geminiNoFindings = () =>
+    nock('https://generativelanguage.googleapis.com')
+      .post(GEMINI_PATH)
+      .times(50)
+      .reply(200, {
+        candidates: [
+          {
+            content: { role: 'model', parts: [{ text: '{"comments":[]}' }] },
+            finishReason: 'STOP',
+          },
+        ],
+      });
+
+  it('names only the providers that reviewed a file, not one whose output was unusable', async () => {
+    mockPrFiles([sourceFile('a.js'), sourceFile('b.js')]);
+    // a.js: Groq answers with garbage (invalid_output, no fallback); b.js: Groq is down, Gemini reviews it.
+    mockGroqByFile({ 'a.js': 'not json at all', 'b.js': { status: 401 } });
+    geminiNoFindings();
+    const post = mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(outcome.status).toBe('partial');
+    expect(outcome.providers).toEqual(['gemini']);
+    expect(post.bodies[0].body).toContain('with gemini.');
+    expect(post.bodies[0].body).not.toContain('groq');
+  });
+
+  it('lists no provider when every file failed with unusable output', async () => {
+    mockPrFiles([sourceFile('a.js')]);
+    mockGroqByFile({ 'a.js': 'not json at all' });
+    mockReviewPost();
+
+    const { outcome } = await runWebhookToCompletion();
+
+    expect(outcome).toMatchObject({ status: 'failed', error: 'all_files_failed', providers: [] });
+    expect((await Review.findOne({ headSha: HEAD_SHA }).lean()).providers).toEqual([]);
   });
 });

@@ -55,6 +55,10 @@ export function describeFailure(error) {
     return 'The daily review limit was reached before any file could be reviewed. It resets at midnight UTC.';
   if (error === 'database_unavailable')
     return 'The database was unavailable, so the review was not started.';
+  if (error === 'superseded')
+    return 'A newer commit was pushed to the pull request while this review was waiting, so this one was skipped and the newer commit gets its own review.';
+  if (error === 'interrupted')
+    return 'The server restarted while this review was running, so it did not finish. Push a new commit to review the pull request again.';
   if (error.startsWith('github_error_'))
     return `GitHub returned an error (HTTP ${error.slice(13)}).`;
   return 'An unexpected error stopped the review.';

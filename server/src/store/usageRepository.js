@@ -42,8 +42,19 @@ export async function reserveUsage({ installationId, estTokens, caps, now = new 
   if (!(await incrementWithin(installationKey, 'files', 1, caps.installationFiles, now))) {
     return { ok: false, reason: 'installation' };
   }
-  if (!(await incrementWithin(`${day}:global`, 'tokens', estTokens, caps.globalTokens, now))) {
-    await Usage.updateOne({ _id: installationKey }, { $inc: { files: -1 } }); // give the file back
+  const giveFileBack = () => Usage.updateOne({ _id: installationKey }, { $inc: { files: -1 } });
+  let globalOk;
+  try {
+    globalOk = await incrementWithin(`${day}:global`, 'tokens', estTokens, caps.globalTokens, now);
+  } catch (err) {
+    // The file will not be reviewed (the caller treats a throw as "no quota"), so it must not
+    // use up one of the installation's daily files. Best effort: the database just failed, so
+    // the give-back may fail too, and the original error is the one worth reporting.
+    await giveFileBack().catch(() => {});
+    throw err;
+  }
+  if (!globalOk) {
+    await giveFileBack();
     return { ok: false, reason: 'global' };
   }
   return { ok: true };

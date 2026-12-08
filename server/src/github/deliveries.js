@@ -25,6 +25,19 @@ export async function listRecentDeliveries() {
 }
 
 /**
+ * The JSON payload GitHub sent in one delivery attempt. One API call per delivery, so callers
+ * only ask when the listing alone cannot decide.
+ * @param {number} deliveryId
+ * @returns {Promise<unknown>} the parsed payload, or null if GitHub did not return one
+ */
+export async function getDeliveryPayload(deliveryId) {
+  const { data } = await getAppOctokit().request('GET /app/hook/deliveries/{delivery_id}', {
+    delivery_id: deliveryId,
+  });
+  return data.request?.payload ?? null;
+}
+
+/**
  * Ask GitHub to send a delivery again (GitHub's documented recovery for missed webhooks).
  * @param {number} deliveryId
  * @returns {Promise<void>}

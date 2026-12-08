@@ -16,7 +16,7 @@ const API_WINDOW_MS = 15 * 60 * 1000;
 
 /**
  * Build the Express app. Does not listen, so tests can drive it with Supertest.
- * @param {{ onReviewJob?: (job: import('./services/enqueueReview.js').ReviewJob) => void,
+ * @param {{ onReviewJob?: (job: import('./services/enqueueReview.js').ReviewJob) => boolean | void,
  *           onAccessChange?: (change: import('./services/accessChanges.js').AccessChange) => Promise<void>,
  *           onFeedback?: (pr: object) => void, reviewsPaused?: boolean, isDbConnected?: () => boolean, apiRateLimit?: number, demoRepos?: string[],
  *           authEnabled?: boolean }} [deps]

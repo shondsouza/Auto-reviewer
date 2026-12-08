@@ -34,6 +34,7 @@ export {
   completeReview,
   deleteReviewsByInstallation,
   deleteReviewsByRepoIds,
+  failInterruptedReviews,
   failReview,
   findPostedReviewsForPr,
   findReviewById,
