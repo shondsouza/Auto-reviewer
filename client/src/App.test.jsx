@@ -78,6 +78,28 @@ describe('App routing', () => {
     expect(screen.getAllByRole('link', { name: 'Sign in with GitHub' }).length).toBeGreaterThan(0);
   });
 
+  it('does not pitch the install to a signed-in user whose repositories could not be checked', async () => {
+    mockApi({
+      '/api/me': {
+        data: {
+          authEnabled: true,
+          user: { id: 1, login: 'octocat', avatarUrl: null },
+          repoCount: 0,
+          accessTruncated: false,
+          accessDegraded: true,
+          demoRepos: [],
+        },
+      },
+    });
+    render(
+      <MemoryRouter initialEntries={['/nowhere']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/GitHub could not be reached/)).toBeInTheDocument();
+    expect(screen.queryAllByRole('link', { name: /Install free/ })).toHaveLength(0);
+  });
+
   it('keeps working, with no sign-in controls, when the account lookup fails', async () => {
     mockApi({ '/api/me': { status: 500, body: { error: { code: 'INTERNAL_ERROR' } } } });
     render(

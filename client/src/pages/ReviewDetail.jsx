@@ -43,6 +43,17 @@ function FileList({ title, items, render }) {
   );
 }
 
+/**
+ * What to say when there are no findings. Only a completed review may say the code looked
+ * clean: a failed review checked nothing, and one still running has not finished checking.
+ */
+const NO_FINDINGS = {
+  completed: 'No significant issues were found.',
+  partial: 'No significant issues were found in the files that were reviewed.',
+  failed: 'The code was not reviewed, so there are no findings.',
+  in_progress: 'The review is still running; findings appear here when it finishes.',
+};
+
 function Detail({ review: r }) {
   const title = r.prTitle ?? `Pull request #${r.prNumber}`;
   return (
@@ -93,7 +104,7 @@ function Detail({ review: r }) {
       <section aria-label="Findings" className="space-y-3">
         <h2 className="text-lg font-semibold">Findings</h2>
         {r.comments.length === 0 ? (
-          <p className="text-sm text-ink-2">No significant issues were found.</p>
+          <p className="text-sm text-ink-2">{NO_FINDINGS[r.status] ?? NO_FINDINGS.in_progress}</p>
         ) : (
           <>
             {r.totalFindings > r.comments.length && (

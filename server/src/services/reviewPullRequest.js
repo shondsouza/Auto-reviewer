@@ -69,6 +69,10 @@ const estimateTokens = (file) =>
  * database problem counts as "no quota" so a broken counter can never mean unlimited use.
  */
 async function reviewWithinQuota(job, file) {
+  const review = () => reviewDiff(file, { isPrivate: job.repoPrivate !== false });
+  // A file that only deletes lines is never sent to the LLM (reviewDiff returns at once), so
+  // it must not use up the installation's daily files or the token budget.
+  if (file.addedLines.length === 0) return review();
   const failed = (error) => ({ path: file.path, comments: [], provider: null, error });
   try {
     const reservation = await reserveUsage({
@@ -90,7 +94,7 @@ async function reviewWithinQuota(job, file) {
     logger.error({ ...safeError(err), deliveryId: job.deliveryId }, 'could not check daily usage');
     return failed('usage_unavailable');
   }
-  return reviewDiff(file, { isPrivate: job.repoPrivate !== false });
+  return review();
 }
 
 /** Post the daily-limit notice, at most once per PR per day. Best effort. */
@@ -145,7 +149,7 @@ async function run(job, startedAt) {
     body: buildSummary({
       reviewed: filesReviewed.length,
       skipped,
-      failed: filesFailed.length,
+      failed: filesFailed,
       comments,
       totalFindings: allFindings.length,
       providers,

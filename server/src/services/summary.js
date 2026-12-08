@@ -1,5 +1,6 @@
 import { SEVERITIES } from '../config/constants.js';
 import { inlineCode } from '../lib/markdown.js';
+import { reasonCode } from './failureLog.js';
 
 /** Posted once per PR per day when a daily review limit stops the review. */
 export const LIMIT_NOTICE =
@@ -11,9 +12,22 @@ const SKIP_LABELS = {
   build_output: 'build output',
   minified: 'minified or generated',
   binary: 'binary or image',
+  renamed: 'renamed, no content changes',
   no_patch: 'diff too large for GitHub to show',
   too_large: 'diff over the size limit',
   file_limit: 'over the per-PR file limit',
+};
+/**
+ * Why a file could not be reviewed, by reason code (see reasonCode). Each cause is named
+ * separately: a file stopped by the daily limit must not be blamed on the AI providers.
+ */
+const FAILURE_LABELS = {
+  daily_limit_reached: 'the daily review limit was reached',
+  usage_unavailable: 'the daily usage check was unavailable',
+  time_budget_exceeded: 'the review ran out of time',
+  invalid_output: 'the AI returned an unusable answer',
+  all_providers_failed: 'the AI providers failed',
+  private_repo_provider_failed: 'the AI providers approved for private code failed',
 };
 const SEVERITY_ICON = { critical: '🔴', warning: '🟠', info: '🔵' };
 const MAX_LISTED_SKIPS = 10;
@@ -44,9 +58,23 @@ function skippedSection(skipped) {
   return `<details><summary>Skipped ${plural(skipped.length, 'file')}</summary>\n\n${items.join('\n')}\n\n</details>`;
 }
 
+/** One warning line per cause, in order of first appearance; detail after the code is dropped. */
+function failedLines(failed) {
+  const counts = new Map();
+  for (const f of failed) {
+    const code = reasonCode(f.error);
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [...counts].map(
+    ([code, n]) =>
+      `⚠️ ${plural(n, 'file')} could not be reviewed (${FAILURE_LABELS[code] ?? 'an unexpected error occurred'}), so ${n === 1 ? 'it was' : 'they were'} not checked.`,
+  );
+}
+
 /**
  * Build the Markdown body of the PR review. Pure function.
- * @param {{ reviewed: number, skipped: { path: string, reason: string }[], failed: number,
+ * @param {{ reviewed: number, skipped: { path: string, reason: string }[],
+ *           failed: { path: string, error: string }[],
  *           comments: import('../reviewer/index.js').ReviewComment[], totalFindings: number,
  *           providers: string[], headSha: string, durationMs: number }} input
  * @returns {string}
@@ -54,11 +82,7 @@ function skippedSection(skipped) {
 export function buildSummary(input) {
   const { failed, providers, headSha, durationMs } = input;
   const parts = ['### 🛡️ AutoReviewer', findingsLine(input)];
-  if (failed > 0) {
-    parts.push(
-      `⚠️ ${plural(failed, 'file')} could not be reviewed (the AI providers failed or the review ran out of time), so ${failed === 1 ? 'it was' : 'they were'} not checked.`,
-    );
-  }
+  parts.push(...failedLines(failed));
   parts.push(skippedSection(input.skipped));
   const via = providers.length > 0 ? ` with ${providers.join(' + ')}` : '';
   parts.push(

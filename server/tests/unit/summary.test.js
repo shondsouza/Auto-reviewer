@@ -4,7 +4,7 @@ import { buildSummary } from '../../src/services/summary.js';
 const base = {
   reviewed: 3,
   skipped: [],
-  failed: 0,
+  failed: [],
   comments: [],
   totalFindings: 0,
   providers: ['groq'],
@@ -63,8 +63,49 @@ describe('buildSummary', () => {
   });
 
   it('warns about files that could not be reviewed', () => {
-    expect(buildSummary({ ...base, failed: 1 })).toContain('1 file could not be reviewed');
-    expect(buildSummary({ ...base, failed: 2 })).toContain('2 files could not be reviewed');
+    const failed = (n) => Array.from({ length: n }, (_, i) => ({ path: `f${i}.js`, error: 'x' }));
+    expect(buildSummary({ ...base, failed: failed(1) })).toContain('1 file could not be reviewed');
+    expect(buildSummary({ ...base, failed: failed(2) })).toContain('2 files could not be reviewed');
+  });
+
+  it('gives the real reason for each kind of file failure', () => {
+    const text = buildSummary({
+      ...base,
+      failed: [
+        { path: 'a.js', error: 'daily_limit_reached' },
+        { path: 'b.js', error: 'daily_limit_reached' },
+        { path: 'c.js', error: 'usage_unavailable' },
+        { path: 'd.js', error: 'all_providers_failed: groq request failed (HTTP 503)' },
+        { path: 'e.js', error: 'private_repo_provider_failed: groq request failed (HTTP 503)' },
+        { path: 'f.js', error: 'time_budget_exceeded' },
+        { path: 'g.js', error: 'invalid_output' },
+      ],
+    });
+    expect(text).toContain('2 files could not be reviewed (the daily review limit was reached)');
+    expect(text).toContain('1 file could not be reviewed (the daily usage check was unavailable)');
+    expect(text).toContain('1 file could not be reviewed (the AI providers failed)');
+    expect(text).toContain(
+      '1 file could not be reviewed (the AI providers approved for private code failed)',
+    );
+    expect(text).toContain('1 file could not be reviewed (the review ran out of time)');
+    expect(text).toContain('1 file could not be reviewed (the AI returned an unusable answer)');
+    // Provider error details never reach the PR.
+    expect(text).not.toContain('HTTP 503');
+  });
+
+  it('does not blame the AI providers for files stopped by the daily limit', () => {
+    const text = buildSummary({
+      ...base,
+      failed: [{ path: 'b.js', error: 'daily_limit_reached' }],
+    });
+    expect(text).not.toContain('AI providers');
+    expect(text).not.toContain('ran out of time');
+  });
+
+  it('labels a renamed file without changes as renamed, not as too large', () => {
+    const text = buildSummary({ ...base, skipped: [{ path: 'src/new.js', reason: 'renamed' }] });
+    expect(text).toContain('- `src/new.js`: renamed, no content changes');
+    expect(text).not.toContain('too large');
   });
 
   it('shows every provider that served files, and none when there were none', () => {

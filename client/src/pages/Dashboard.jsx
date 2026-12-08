@@ -25,7 +25,14 @@ const CATEGORY_LABELS = {
   performance: 'Performance',
 };
 
-const toPage = (value) => (/^[1-9]\d*$/.test(value ?? '') ? Number(value) : 1);
+// The API refuses pages above this, so a larger number in the URL would only show an error.
+const MAX_PAGE = 10_000;
+const toPage = (value) => (/^[1-9]\d*$/.test(value ?? '') ? Math.min(Number(value), MAX_PAGE) : 1);
+const linkButtonClass =
+  'inline-flex min-h-9 items-center text-sm text-series underline focus-visible:outline-2 focus-visible:outline-series';
+
+/** An empty page that is past the end: there are reviews, just not this many pages of them. */
+const isPastEnd = ({ data, pagination }) => data.length === 0 && pagination.total > 0;
 
 function StatsSection({ stats }) {
   const { totals, bySeverity, byCategory, reviewsPerDay } = stats;
@@ -79,20 +86,40 @@ function StatsSection({ stats }) {
   );
 }
 
-function ReviewsSection({ reviews, filtered, onClear }) {
+function ReviewsSection({ reviews, filtered, onClear, onPage }) {
   const { data, error, loading, retry } = reviews;
   if (error) return <ErrorState error={error} onRetry={retry} />;
   if (!data) return <LoadingState label="Loading reviews" />;
+  if (isPastEnd(data)) {
+    // A bookmarked or shared link can outlive the reviews it pointed at (retention, uninstall):
+    // this is not "no reviews yet", and the pagination controls would point nowhere useful.
+    const { totalPages } = data.pagination;
+    return (
+      <EmptyState
+        title="This page is empty"
+        action={
+          <div className="flex flex-wrap justify-center gap-4">
+            <button type="button" onClick={() => onPage(1)} className={linkButtonClass}>
+              Back to page 1
+            </button>
+            {totalPages > 1 && (
+              <button type="button" onClick={() => onPage(totalPages)} className={linkButtonClass}>
+                Go to the last page ({totalPages})
+              </button>
+            )}
+          </div>
+        }
+      >
+        There are fewer pages of reviews than this link asks for.
+      </EmptyState>
+    );
+  }
   if (data.data.length === 0) {
     return filtered ? (
       <EmptyState
         title="No reviews match these filters"
         action={
-          <button
-            type="button"
-            onClick={onClear}
-            className="inline-flex min-h-9 items-center text-sm text-series underline focus-visible:outline-2 focus-visible:outline-series"
-          >
+          <button type="button" onClick={onClear} className={linkButtonClass}>
             Clear filters
           </button>
         }
@@ -177,8 +204,9 @@ export default function Dashboard({ title = 'Dashboard', demo = false }) {
             reviews={reviews}
             filtered={Boolean(repo || severity)}
             onClear={() => update({ repo: '', severity: '', page: '1' })}
+            onPage={(p) => update({ page: String(p) })}
           />
-          {reviews.data && (
+          {reviews.data && !isPastEnd(reviews.data) && (
             <Pagination
               page={reviews.data.pagination.page}
               totalPages={reviews.data.pagination.totalPages}

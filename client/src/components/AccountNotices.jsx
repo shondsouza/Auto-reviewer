@@ -45,7 +45,9 @@ export default function AccountNotices({ me, returnTo }) {
           )}
         </p>
       )}
-      {me?.user && me.repoCount === 0 && (
+      {/* When GitHub could not be asked, repoCount is 0 because nothing could be read, not
+          because the App is missing: telling the user to install it would be wrong. */}
+      {me?.user && me.repoCount === 0 && !me.accessDegraded && (
         <p className={`${bar} bg-info-bg/70 text-info-fg`}>
           AutoReviewer is not installed on any of your repositories yet.{' '}
           <a className="underline" href={INSTALL_URL} target="_blank" rel="noopener noreferrer">

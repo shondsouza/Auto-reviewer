@@ -53,6 +53,48 @@ describe('ReviewDetail', () => {
     expect(await screen.findByText('No significant issues were found.')).toBeInTheDocument();
   });
 
+  it('does not claim the code is clean when the review failed', async () => {
+    mockApi({
+      [`/api/reviews/${ID}`]: {
+        data: sampleDetail({
+          status: 'failed',
+          error: 'all_files_failed',
+          comments: [],
+          totalFindings: 0,
+          filesReviewed: [],
+        }),
+      },
+    });
+    renderDetail();
+    const findings = within(await screen.findByRole('region', { name: 'Findings' }));
+    expect(findings.queryByText(/No significant issues/)).toBeNull();
+    expect(findings.getByText(/not reviewed, so there are no findings/i)).toBeInTheDocument();
+  });
+
+  it('does not claim the code is clean while the review is still running', async () => {
+    mockApi({
+      [`/api/reviews/${ID}`]: {
+        data: sampleDetail({ status: 'in_progress', comments: [], totalFindings: 0 }),
+      },
+    });
+    renderDetail();
+    const findings = within(await screen.findByRole('region', { name: 'Findings' }));
+    expect(findings.queryByText(/No significant issues/)).toBeNull();
+    expect(findings.getByText(/still running/i)).toBeInTheDocument();
+  });
+
+  it('limits the no-issues claim of a partial review to the files reviewed', async () => {
+    mockApi({
+      [`/api/reviews/${ID}`]: {
+        data: sampleDetail({ status: 'partial', comments: [], totalFindings: 0 }),
+      },
+    });
+    renderDetail();
+    expect(
+      await screen.findByText('No significant issues were found in the files that were reviewed.'),
+    ).toBeInTheDocument();
+  });
+
   it('says how many findings were cut by the per-PR limit', async () => {
     mockApi({ [`/api/reviews/${ID}`]: { data: sampleDetail({ totalFindings: 9 }) } });
     renderDetail();

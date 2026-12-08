@@ -66,6 +66,20 @@ describe('filterFiles', () => {
     expect(skippedReason(file('src/huge.js', { patch: null }))).toBe('no_patch');
   });
 
+  it('skips a pure rename (no patch, no changes) as renamed, not as a diff too large', () => {
+    const renamed = { status: 'renamed', additions: 0, deletions: 0, patch: null };
+    expect(skippedReason(file('src/new.js', renamed))).toBe('renamed');
+  });
+
+  it('still reports a renamed file with changes but no patch as no_patch', () => {
+    const big = { status: 'renamed', additions: 4000, deletions: 10, patch: null };
+    expect(skippedReason(file('src/new.js', big))).toBe('no_patch');
+  });
+
+  it('reviews a renamed file that has a patch', () => {
+    expect(skippedReason(file('src/new.js', { status: 'renamed' }))).toBeUndefined();
+  });
+
   it('skips files whose patch exceeds maxDiffChars, but not exactly at the limit', () => {
     const patch = 'x'.repeat(100);
     expect(skippedReason(file('a.js', { patch }), { maxDiffChars: 99 })).toBe('too_large');

@@ -185,4 +185,48 @@ describe('Dashboard', () => {
       expect(paramsOf(fetchMock, '/api/reviews')).toEqual({ page: '1', limit: '20' });
     });
   });
+
+  describe('a page past the end', () => {
+    // 12 reviews on one page, or 45 on three: any later page is empty.
+    const setup = (url, { total = 12, totalPages = 1 } = {}) => {
+      const fetchMock = mockApi({
+        '/api/stats': { data: sampleStats() },
+        '/api/reviews': (u) => {
+          const page = Number(u.searchParams.get('page') ?? 1);
+          return page > totalPages
+            ? { data: [], pagination: { page, limit: 20, total, totalPages } }
+            : samplePage([sampleReviewItem()], { page, total, totalPages });
+        },
+      });
+      renderAt(url);
+      return fetchMock;
+    };
+
+    it('says the page is empty instead of "no reviews yet", and leads back to page 1', async () => {
+      const fetchMock = setup('/dashboard?page=3');
+      expect(await screen.findByText('This page is empty')).toBeInTheDocument();
+      expect(screen.queryByText('No reviews yet')).toBeNull();
+      expect(screen.queryByText(/Install the GitHub App/)).toBeNull();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Back to page 1' }));
+      expect(await screen.findByText('Add user lookup endpoint')).toBeInTheDocument();
+      expect(paramsOf(fetchMock, '/api/reviews')).toEqual({ page: '1', limit: '20' });
+    });
+
+    it('offers the last page when there are several, without a "Page 5 of 3" control', async () => {
+      const fetchMock = setup('/dashboard?page=5', { total: 45, totalPages: 3 });
+      expect(await screen.findByText('This page is empty')).toBeInTheDocument();
+      expect(screen.queryByText('Page 5 of 3')).toBeNull();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Go to the last page (3)' }));
+      expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument();
+      expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({ page: '3' });
+    });
+
+    it('caps a page number beyond what the API accepts instead of showing an error', async () => {
+      const fetchMock = setup('/dashboard?page=10001');
+      expect(await screen.findByText('This page is empty')).toBeInTheDocument();
+      expect(paramsOf(fetchMock, '/api/reviews')).toMatchObject({ page: '10000' });
+    });
+  });
 });

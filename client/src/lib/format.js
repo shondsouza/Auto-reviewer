@@ -10,7 +10,9 @@ export const formatDateTime = (iso) => dateTime.format(new Date(iso));
 export const formatDay = (day) => shortDay.format(new Date(`${day}T00:00:00Z`));
 
 /** 8450 -> "8.5 s"; 540 -> "0.5 s"; 0 -> "-" */
-export const formatDuration = (ms) => (ms > 0 ? `${(ms / 1000).toFixed(1)} s` : '-');
+// Round in tenths first: 8.45.toFixed(1) is "8.4" because 8.45 is not exact in binary.
+export const formatDuration = (ms) =>
+  ms > 0 ? `${(Math.round(ms / 100) / 10).toFixed(1)} s` : '-';
 
 export const shortSha = (sha) => sha.slice(0, 7);
 
@@ -21,23 +23,36 @@ export const SKIP_LABELS = {
   build_output: 'Build output',
   minified: 'Minified or generated',
   binary: 'Binary or image',
+  renamed: 'Renamed, no content changes',
   no_patch: 'Diff too large for GitHub to show',
   too_large: 'Diff over the size limit',
   file_limit: 'Over the per-PR file limit',
 };
 
-/** Human wording for why one file could not be reviewed. */
+/**
+ * Human wording for why one file could not be reviewed (mirrors the summary the bot posts).
+ * Provider failures are stored as "code: details", so only the part before the colon counts.
+ */
 export function describeFileFailure(error) {
-  if (error === 'time_budget_exceeded') return 'the review ran out of time';
-  if (error === 'invalid_output') return 'the AI returned an unusable answer';
+  const code = String(error ?? '').split(':')[0];
+  if (code === 'time_budget_exceeded') return 'the review ran out of time';
+  if (code === 'invalid_output') return 'the AI returned an unusable answer';
+  if (code === 'daily_limit_reached') return 'the daily review limit was reached';
+  if (code === 'usage_unavailable') return 'the daily usage check was unavailable';
+  if (code === 'private_repo_provider_failed')
+    return 'the AI providers approved for private code failed';
   return 'the AI providers failed';
 }
 
 /** Human wording for a failure code saved on a review. */
 export function describeFailure(error) {
   if (!error) return 'The review did not complete.';
+  // Every file failed, not necessarily for the same reason (the usage check can be down too),
+  // so point at the per-file reasons rather than guess one.
   if (error === 'all_files_failed')
-    return 'No file could be reviewed (the AI providers failed or the review ran out of time).';
+    return 'No file could be reviewed. The reason for each file is listed under "Could not be reviewed".';
+  if (error === 'daily_limit_reached')
+    return 'The daily review limit was reached before any file could be reviewed. It resets at midnight UTC.';
   if (error === 'database_unavailable')
     return 'The database was unavailable, so the review was not started.';
   if (error.startsWith('github_error_'))
