@@ -27,10 +27,14 @@ export default function Privacy() {
       <Section title="What is sent to an AI provider">
         <p>
           When a pull request is opened or updated, AutoReviewer reads the changed files and sends,
-          for each file it reviews, the file path, the diff and some surrounding code from the same
-          file (such as the function around a change and the imports, so the model does not have to
-          guess) to a language model. Files such as lock files, build output and binaries are
-          skipped.
+          for each file it reviews, the file path and the diff (the changed lines with a little
+          surrounding context) to a language model. Files such as lock files, build output and
+          binaries are skipped.
+        </p>
+        <p>
+          <strong>Public repositories only:</strong> more code from the same file is sent too, such
+          as the function around a change and the imports, so the model does not have to guess. For
+          private repositories only the path and the diff are sent.
         </p>
         <p>
           The provider is <strong>Groq</strong> first. If Groq fails, public repositories fall back

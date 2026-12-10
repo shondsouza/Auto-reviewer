@@ -78,8 +78,11 @@ const estimateTokens = (file) => {
 /**
  * The file with the code around its changes, so the model need not guess. Best effort: without
  * it the diff is reviewed alone. A new file is already whole in its diff.
+ * Public repositories only: owners of private ones installed the App when only the diff was sent,
+ * and sending more of their code needs their own opt-in. Unknown counts as private.
  */
 async function withContext(job, file) {
+  if (job.repoPrivate !== false) return file;
   if (env.MAX_CONTEXT_CHARS === 0 || file.status === 'added') return file;
   try {
     const text = await getFileContent({ ...job, path: file.path, ref: job.headSha });

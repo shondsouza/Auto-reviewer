@@ -1,7 +1,9 @@
 import nock from 'nock';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Review } from '../../src/store/reviewModel.js';
+import { createApp } from '../../src/app.js';
 import { startTestDb } from '../helpers/mongo.js';
+import { loadFixture, postWebhook } from '../helpers/webhook.js';
 import { prFile } from '../helpers/github.js';
 import { answer } from '../helpers/reviewer.js';
 import {
@@ -175,6 +177,34 @@ describe('webhook to posted review (GitHub and LLM mocked)', () => {
 
     expect(contents.isDone()).toBe(true);
     expect(prompt).toContain("<context>\n4 | import helper from './h.js';\n</context>");
+  });
+
+  it('never reads or sends surrounding code of a private repository', async () => {
+    const { reviewPullRequest } = await import('../../src/services/reviewPullRequest.js');
+    mockPrFiles([sourceFile('src/a.js')]);
+    const contents = nock(API)
+      .get(/\/contents\//)
+      .reply(200, 'secret');
+    let prompt;
+    nock('https://api.groq.com')
+      .post(
+        '/openai/v1/chat/completions',
+        (body) => ((prompt = body?.messages?.[1]?.content ?? prompt), true),
+      )
+      .reply(200, { choices: [{ message: { content: '{"comments":[]}' } }] });
+    mockReviewPost();
+    let pipeline;
+    const app = createApp({
+      onReviewJob: (job) => (pipeline = reviewPullRequest({ ...job, repoPrivate: true })),
+    });
+
+    await postWebhook(app, loadFixture('pull_request.opened'));
+    await pipeline;
+
+    expect(prompt).toContain('<diff>');
+    expect(prompt).not.toContain('<context>');
+    expect(contents.isDone()).toBe(false);
+    nock.cleanAll(); // the unused contents mock must not leak into the next test
   });
 
   it('drops hallucinated line numbers so GitHub never receives them', async () => {

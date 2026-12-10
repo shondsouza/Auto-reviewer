@@ -21,7 +21,7 @@ flowchart TD
 2. **Claim.** A review is identified by `(repo, PR number, commit SHA)` with a unique index, so a commit is reviewed once.
 3. **Freshness check.** If a newer commit was pushed while the job waited, the job stops: its line numbers would be wrong.
 4. **Filter.** Lock files, build output, binaries and very large diffs are skipped.
-5. **Context.** For each changed file the code around each change, the functions it calls, callers of functions it changes and the imports are picked out of the head file (`reviewer/context.js`, indentation-based, size-capped).
+5. **Context (public repositories only).** For each changed file the code around each change, the functions it calls, callers of functions it changes and the imports are picked out of the head file (`reviewer/context.js`, indentation-based, size-capped).
 6. **Review.** One request per file. Quota is reserved first. The answer must match a Zod schema; a finding must sit on an added line and quote code that is there; low-confidence findings are dropped.
 7. **Post and store.** The most severe findings are posted as one `COMMENT` review and saved without the code.
 

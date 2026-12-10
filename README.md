@@ -33,11 +33,13 @@ Measured on 42 labelled diffs, 27 with planted bugs and 15 clean. Groq `openai/g
 - **False alarm:** "SQL injection" on a query whose value had been parsed to an integer a few lines above.
 - **Missed:** a `.balance` read on a lookup that can return `null`.
 
+Private repositories get diff-only reviews, so expect somewhat more noise there than the right-hand column shows.
+
 The cases are small and mostly hand-written, and model output varies between runs. Read these as a regression check, not as a general accuracy claim. Reproduce them with `npm --prefix server run eval`.
 
 ## How it works
 
-When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff, with the code around each change, to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff: a comment must sit on a line the PR added and quote code that is really there. Each finding carries the model's confidence (high, medium or low), and low-confidence ones are dropped (`MIN_CONFIDENCE`). The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
+When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff (for public repositories, with the code around each change) to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff: a comment must sit on a line the PR added and quote code that is really there. Each finding carries the model's confidence (high, medium or low), and low-confidence ones are dropped (`MIN_CONFIDENCE`). The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
 
 ```
 GitHub ──webhook──▶ Express ──202──▶ GitHub
@@ -77,7 +79,7 @@ Limits are copied from each provider's documentation and can change; re-check th
 AutoReviewer is a free beta. Install it on the repositories you want reviewed: https://github.com/apps/autoreviewer-app/installations/new. Then open a PR and see reviews at https://autoreviewerapp-mu.vercel.app/dashboard (Sign in with GitHub).
 
 - **Cost:** free. **Limits:** 10 files per day per installation plus a shared daily budget; 10 files per PR.
-- **Privacy:** diffs and some surrounding code go to Groq (Gemini fallback for public repositories only); no code is stored; reviews are deleted after 90 days or on uninstall.
+- **Privacy:** diffs (and, for public repositories, some surrounding code) go to Groq (Gemini fallback for public repositories only); no code is stored; reviews are deleted after 90 days or on uninstall.
 - **Opt out:** `skip-autoreviewer` label or `[skip autoreviewer]` in the title; or remove the repository from the installation.
 - **Uninstall:** https://github.com/settings/installations deletes your stored reviews.
 - **Report a problem:** [open an issue](https://github.com/shondsouza/Auto-reviewer/issues/new/choose).
@@ -183,7 +185,7 @@ Landing page notes:
 
 The dashboard has a plain-English `/privacy` page. In short:
 
-- **Sent to the AI:** the path and diff of each reviewed file, plus surrounding code from that file (up to `MAX_CONTEXT_CHARS`, `0` turns it off), go to Groq, with Google Gemini as the fallback. **Private repositories go to Groq only**: if Groq fails, the file is reported as not reviewed. Set `ALLOW_GEMINI_FOR_PRIVATE_REPOS=true` to let private code fall back to Gemini (its free tier may use prompts to improve Google's products; check its terms first).
+- **Sent to the AI:** the path and diff of each reviewed file, go to Groq. For **public repositories only**, surrounding code from that file is sent too (up to `MAX_CONTEXT_CHARS`, `0` turns it off). They go to Groq, with Google Gemini as the fallback. **Private repositories go to Groq only**: if Groq fails, the file is reported as not reviewed. Set `ALLOW_GEMINI_FOR_PRIVATE_REPOS=true` to let private code fall back to Gemini (its free tier may use prompts to improve Google's products; check its terms first).
 - **Stored:** no diffs or source files. Per review: repository, PR number, title, link, author login, commit SHA, file paths, and the findings. Finding text is written by the model and can quote short pieces of the code. Logs never contain diff content.
 - **Retention:** each review gets an `expiresAt` date (`REVIEW_RETENTION_DAYS`, default 90) and MongoDB deletes it with a TTL index. Reviews saved before this existed are given one at start-up.
 - **Delete:** uninstalling the App (`installation.deleted`) deletes every review of that installation; removing a repository (`installation_repositories.removed`) deletes that repository's reviews. A review still running when this happens is not written back, and a queued job is skipped.

@@ -89,7 +89,7 @@ export const FAQ = [
   },
   {
     q: 'What code is sent to the LLM?',
-    a: 'The path and diff of each reviewed file, plus some surrounding code from that file (such as the function around a change), one file per request. It goes to Groq; Google Gemini is the fallback for public repositories only. Private repositories go to Groq only.',
+    a: 'The path and diff of each reviewed file, one file per request; public repositories also send some surrounding code from that file. It goes to Groq; Google Gemini is the fallback for public repositories only. Private repositories go to Groq only.',
   },
   {
     q: 'Do you store my code?',
