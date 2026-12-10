@@ -1,0 +1,26 @@
+{
+  "id": "context-null-return",
+  "path": "src/accounts.js",
+  "description": "The lookup defined above returns null when nothing matches",
+  "patch": ["@@ -11,1 +11,2 @@", "   return findAccount(id).balance;", "+}"],
+  "source": [
+    "const accounts = [];",
+    "",
+    "function findAccount(id) {",
+    "  for (const account of accounts) {",
+    "    if (account.id === id) return account;",
+    "  }",
+    "  return null;",
+    "}",
+    "",
+    "export function balanceOf(id) {",
+    "  return findAccount(id).balance;",
+    "}"
+  ],
+  "expected": [
+    {
+      "line": 12,
+      "categories": ["bug", "error-handling"]
+    }
+  ]
+}

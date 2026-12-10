@@ -4,6 +4,7 @@ import { createReviewer } from './reviewDiff.js';
 import { createGeminiProvider } from './providers/gemini.js';
 import { createGroqProvider } from './providers/groq.js';
 
+export { buildContext } from './context.js';
 export { filterFiles } from './filter.js';
 export { rankComments } from './rank.js';
 

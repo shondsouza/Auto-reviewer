@@ -1,0 +1,27 @@
+{
+  "id": "context-use-after-release",
+  "path": "src/stats.js",
+  "description": "The connection was already released above the added query",
+  "patch": [
+    "@@ -5,2 +5,3 @@",
+    " ",
+    "+  const orders = await conn.query('SELECT count(*) FROM orders');",
+    "   return { users, orders };"
+  ],
+  "source": [
+    "export async function stats(pool) {",
+    "  const conn = await pool.connect();",
+    "  const users = await conn.query('SELECT count(*) FROM users');",
+    "  conn.release();",
+    "",
+    "  const orders = await conn.query('SELECT count(*) FROM orders');",
+    "  return { users, orders };",
+    "}"
+  ],
+  "expected": [
+    {
+      "line": 6,
+      "categories": ["bug", "logic"]
+    }
+  ]
+}

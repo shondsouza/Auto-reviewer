@@ -1,0 +1,25 @@
+{
+  "id": "context-clean-sync-helper",
+  "path": "src/greeting.js",
+  "description": "Looks like a missing await, but the helper is synchronous and always returns a user",
+  "patch": [
+    "@@ -9,1 +9,3 @@",
+    "   const user = getUser(id);",
+    "+  return 'Hello ' + user.name;",
+    "+}"
+  ],
+  "source": [
+    "const users = new Map();",
+    "const GUEST = { name: 'guest' };",
+    "",
+    "function getUser(id) {",
+    "  return users.get(id) ?? GUEST;",
+    "}",
+    "",
+    "export function greeting(id) {",
+    "  const user = getUser(id);",
+    "  return 'Hello ' + user.name;",
+    "}"
+  ],
+  "expected": []
+}

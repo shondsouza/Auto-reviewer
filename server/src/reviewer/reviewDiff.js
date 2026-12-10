@@ -19,12 +19,13 @@ class InvalidOutputError extends Error {}
  * Build a `reviewDiff` function. Each provider gets its own queue, so each respects its
  * own rate limit (spacing between requests) and retries 429/5xx/timeouts with backoff.
  * @param {{
- *   providers: import('./providers/gemini.js').Provider[],   tried in order
- *   privateProviders?: string[],   names allowed to see a private repository's code (default: all)
+ *   providers: import('./providers/gemini.js').Provider[],
+ *   privateProviders?: string[],
  *   maxCommentsPerFile: number,
- *   minConfidence?: 'high'|'medium'|'low',   findings less sure than this are dropped (default: keep all)
+ *   minConfidence?: 'high'|'medium'|'low',
  *   queueOptions?: Partial<Parameters<typeof createQueue>[0]>
- * }} options
+ * }} options `providers` are tried in order; `privateProviders` names those allowed to see a
+ *   private repository's code (default: all); findings less sure than `minConfidence` are dropped
  * @returns {(fileDiff: import('../github/files.js').FileDiff, options?: { isPrivate?: boolean }) => Promise<FileReviewResult>}
  */
 export function createReviewer({
@@ -78,6 +79,9 @@ export function createReviewer({
         const { comments, dropped, unsure } = normalizeComments(raw, {
           path,
           addedLines,
+          addedCode: new Map(
+            fileDiff.lines.filter((l) => l.type === 'add').map((l) => [l.newLine, l.content]),
+          ),
           limit: maxCommentsPerFile,
           minConfidence,
         });

@@ -154,6 +154,29 @@ describe('webhook to posted review (GitHub and LLM mocked)', () => {
     expect(outcome.comments).toHaveLength(5);
   });
 
+  it('sends the code around the change, read at the reviewed commit', async () => {
+    mockPrFiles([sourceFile('src/a.js')]);
+    const contents = nock(API)
+      .get('/repos/octocat/hello-world/contents/src%2Fa.js')
+      .query({ ref: HEAD_SHA })
+      .reply(200, "const head = 0;\nconst v0 = 0;\nconst v1 = 1;\nimport helper from './h.js';\n", {
+        'content-type': 'application/vnd.github.raw+json; charset=utf-8',
+      });
+    let prompt;
+    nock('https://api.groq.com')
+      .post(
+        '/openai/v1/chat/completions',
+        (body) => ((prompt = body?.messages?.[1]?.content ?? prompt), true),
+      )
+      .reply(200, { choices: [{ message: { content: '{"comments":[]}' } }] });
+    mockReviewPost();
+
+    await runWebhookToCompletion();
+
+    expect(contents.isDone()).toBe(true);
+    expect(prompt).toContain("<context>\n4 | import helper from './h.js';\n</context>");
+  });
+
   it('drops hallucinated line numbers so GitHub never receives them', async () => {
     mockPrFiles([sourceFile('src/a.js')]);
     mockGroqByFile({
@@ -217,10 +240,10 @@ describe('webhook to posted review (GitHub and LLM mocked)', () => {
     mockGroqByFile({ 'a.js': answer({ line: 2, message: 'real' }) });
     const bodies = [];
     nock(API)
-      .post(REVIEW_PATH, (b) => (bodies.push(b), true))
+      .post(REVIEW_PATH, (b) => (b && bodies.push(b), true))
       .reply(422, { message: 'Unprocessable' });
     nock(API)
-      .post(REVIEW_PATH, (b) => (bodies.push(b), true))
+      .post(REVIEW_PATH, (b) => (b && bodies.push(b), true))
       .reply(200, { id: 5, html_url: 'https://x' });
 
     const { outcome } = await runWebhookToCompletion();

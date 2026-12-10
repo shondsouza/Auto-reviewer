@@ -1,0 +1,30 @@
+{
+  "id": "context-clean-validated-input",
+  "path": "src/orders.js",
+  "description": "Interpolated SQL, but the value was parsed to an integer above",
+  "patch": [
+    "@@ -9,2 +9,4 @@",
+    "   try {",
+    "+    const rows = await db.query('SELECT * FROM orders WHERE id = ' + id);",
+    "+    return res.json(rows);",
+    "   } catch (err) {"
+  ],
+  "source": [
+    "import { db } from './db.js';",
+    "",
+    "export async function orderById(req, res, next) {",
+    "  const id = Number.parseInt(req.params.id, 10);",
+    "  if (!Number.isInteger(id)) {",
+    "    return res.sendStatus(400);",
+    "  }",
+    "",
+    "  try {",
+    "    const rows = await db.query('SELECT * FROM orders WHERE id = ' + id);",
+    "    return res.json(rows);",
+    "  } catch (err) {",
+    "    return next(err);",
+    "  }",
+    "}"
+  ],
+  "expected": []
+}

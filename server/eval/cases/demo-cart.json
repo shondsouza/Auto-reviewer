@@ -1,0 +1,30 @@
+{
+  "id": "demo-cart",
+  "path": "demo/cart.js",
+  "description": "The whole demo/cart.js as a new file",
+  "patch": [
+    "@@ -0,0 +1,12 @@",
+    "+export function totalPrice(items, discount) {",
+    "+  let total = 0;",
+    "+  for (let i = 0; i <= items.length; i++) {",
+    "+    total += items[i].price * items[i].quantity;",
+    "+  }",
+    "+  total -= total * discount;",
+    "+  return applyDiscount(total, discount);",
+    "+}",
+    "+",
+    "+function applyDiscount(total, discount) {",
+    "+  return total - total * discount; // the discount was already applied above",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 3,
+      "categories": ["bug", "logic"]
+    },
+    {
+      "line": 7,
+      "categories": ["logic", "bug"]
+    }
+  ]
+}

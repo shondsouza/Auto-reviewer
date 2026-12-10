@@ -33,6 +33,30 @@ export function matchFindings(findings, expected, tolerance = LINE_TOLERANCE) {
 
 const ratio = (part, whole) => (whole === 0 ? null : part / whole);
 
+const HEADLINE = [
+  'precision',
+  'recall',
+  'cleanFalsePositiveRate',
+  'categoryAccuracy',
+  'findingsPerCase',
+];
+
+/**
+ * Mean, lowest and highest of each headline number over several runs. Model output varies
+ * between runs, so one run alone can mislead.
+ * @param {object[]} scores results of scoreResults, one per run
+ */
+export function summariseRuns(scores) {
+  return Object.fromEntries(
+    HEADLINE.map((key) => {
+      const values = scores.map((s) => s[key]).filter((v) => v !== null);
+      if (values.length === 0) return [key, null];
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      return [key, { mean, min: Math.min(...values), max: Math.max(...values) }];
+    }),
+  );
+}
+
 /**
  * @param {{ id: string, expected: object[], findings: object[], error?: string|null }[]} results
  *   Cases with an `error` were never reviewed: they are listed, not scored.

@@ -19,6 +19,7 @@ export function answer(...comments) {
       category: 'bug',
       confidence: 'high',
       message: 'Something is wrong.',
+      evidence: 'const', // quoted from the added lines of SAMPLE_PATCH and sourceFile()
       suggestion: '',
       ...c,
     })),

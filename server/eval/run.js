@@ -3,19 +3,27 @@
 //   npm run eval                          -> Groq (the primary provider)
 //   npm run eval -- --provider gemini
 //   npm run eval -- --only sql-injection,off-by-one
+//   npm run eval -- --runs 3             -> mean and range over three runs
+//   npm run eval -- --no-context         -> review the diffs without surrounding code
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { env } from '../src/config/env.js';
+import { buildContext } from '../src/reviewer/context.js';
 import { meetsConfidence } from '../src/reviewer/rank.js';
 import { buildMessages } from '../src/reviewer/prompt.js';
 import { createReviewer } from '../src/reviewer/reviewDiff.js';
 import { createGeminiProvider } from '../src/reviewer/providers/gemini.js';
 import { createGroqProvider } from '../src/reviewer/providers/groq.js';
 import { loadCases } from './cases.js';
-import { scoreResults } from './score.js';
+import { scoreResults, summariseRuns } from './score.js';
 
 const { values } = parseArgs({
-  options: { provider: { type: 'string', default: 'groq' }, only: { type: 'string' } },
+  options: {
+    provider: { type: 'string', default: 'groq' },
+    only: { type: 'string' },
+    runs: { type: 'string', default: '1' },
+    'no-context': { type: 'boolean', default: false },
+  },
 });
 const common = { timeoutMs: env.LLM_TIMEOUT_MS };
 const providers = {
@@ -34,8 +42,27 @@ if (!providers[values.provider]) {
   process.exit(1);
 }
 
+const runs = Number(values.runs);
+if (!Number.isInteger(runs) || runs < 1) {
+  console.error('--runs must be a whole number, 1 or more.');
+  process.exit(1);
+}
+
 const only = values.only?.split(',');
-const cases = loadCases().filter((c) => !only || only.includes(c.id));
+const contextChars = values['no-context'] ? 0 : env.MAX_CONTEXT_CHARS;
+const cases = loadCases()
+  .filter((c) => !only || only.includes(c.id))
+  .map((c) =>
+    c.source && contextChars
+      ? {
+          ...c,
+          file: {
+            ...c.file,
+            context: buildContext(c.source.join('\n'), c.file, { maxChars: contextChars }),
+          },
+        }
+      : c,
+  );
 if (cases.length === 0) {
   console.error('No matching cases.');
   process.exit(1);
@@ -50,42 +77,59 @@ const review = createReviewer({
   queueOptions: { maxAttempts: 5, baseDelayMs: 5000, minIntervalMs: 8000 },
 });
 
-const results = [];
-for (const c of cases) {
-  const started = Date.now();
-  const { comments, error } = await review(c.file);
-  const chars = buildMessages(c.file, { maxComments: env.MAX_COMMENTS_PER_FILE }).reduce(
-    (n, m) => n + m.content.length,
-    0,
-  );
-  results.push({
-    id: c.id,
-    expected: c.expected,
-    findings: comments,
-    error,
-    ms: Date.now() - started,
-    estTokens: Math.ceil(chars / 3),
-  });
-  console.log(`${error ? 'ERROR' : `${comments.length} finding(s)`}\t${c.id}`);
+async function runOnce(run) {
+  const results = [];
+  for (const c of cases) {
+    const started = Date.now();
+    const { comments, error } = await review(c.file);
+    const chars = buildMessages(c.file, { maxComments: env.MAX_COMMENTS_PER_FILE }).reduce(
+      (n, m) => n + m.content.length,
+      0,
+    );
+    results.push({
+      id: c.id,
+      expected: c.expected,
+      findings: comments,
+      error,
+      ms: Date.now() - started,
+      estTokens: Math.ceil(chars / 3),
+    });
+    console.log(`${run}/${runs}\t${error ? 'ERROR' : `${comments.length} finding(s)`}\t${c.id}`);
+  }
+  return results;
 }
 
-const posted = scoreResults(
-  results.map((r) => ({
+const allRuns = [];
+for (let run = 1; run <= runs; run++) allRuns.push(await runOnce(run));
+const results = allRuns.flat();
+const postedOnly = (list) =>
+  list.map((r) => ({
     ...r,
     findings: r.findings.filter((f) => meetsConfidence(f, env.MIN_CONFIDENCE)),
-  })),
-);
+  }));
+const summary = summariseRuns(allRuns.map((list) => scoreResults(postedOnly(list))));
+
+// Counts below pool every run; the headline numbers are per run, then averaged.
+const posted = scoreResults(postedOnly(results));
 const all = scoreResults(results);
 const percent = (v) => (v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`);
 const mean = (key) => Math.round(results.reduce((n, r) => n + r[key], 0) / results.length);
 
-console.log(`\n${values.provider}, ${posted.cases} cases scored, ${posted.errored.length} errored`);
+console.log(
+  `\n${values.provider}, ${cases.length} cases x ${runs} run(s), ${posted.errored.length} errored`,
+);
 console.log(`As posted (confidence >= ${env.MIN_CONFIDENCE}):`);
-console.log(`  precision            ${percent(posted.precision)}`);
-console.log(`  recall               ${percent(posted.recall)}`);
-console.log(`  clean cases flagged  ${percent(posted.cleanFalsePositiveRate)}`);
-console.log(`  category right       ${percent(posted.categoryAccuracy)}`);
-console.log(`  findings per case    ${posted.findingsPerCase?.toFixed(2) ?? 'n/a'}`);
+const show = (row, format) =>
+  row === null
+    ? 'n/a'
+    : runs === 1
+      ? format(row.mean)
+      : `${format(row.mean)} (${format(row.min)} to ${format(row.max)})`;
+console.log(`  precision            ${show(summary.precision, percent)}`);
+console.log(`  recall               ${show(summary.recall, percent)}`);
+console.log(`  clean cases flagged  ${show(summary.cleanFalsePositiveRate, percent)}`);
+console.log(`  category right       ${show(summary.categoryAccuracy, percent)}`);
+console.log(`  findings per case    ${show(summary.findingsPerCase, (v) => v.toFixed(2))}`);
 console.log('Precision by confidence (all findings):');
 for (const [level, row] of Object.entries(all.byConfidence)) {
   console.log(`  ${level.padEnd(8)} ${row.correct}/${row.findings}`);
@@ -95,7 +139,9 @@ for (const [category, row] of Object.entries(posted.byCategory)) {
   console.log(`  ${category.padEnd(16)} ${row.found}/${row.expected}`);
 }
 console.log(`Mean time per case ${mean('ms')} ms (includes spacing), ~${mean('estTokens')} tokens`);
-if (posted.missed.length) console.log('Missed:', posted.missed.map((m) => m.id).join(', '));
+if (posted.missed.length) {
+  console.log('Missed:', [...new Set(posted.missed.map((m) => m.id))].join(', '));
+}
 if (posted.falsePositives.length) {
   console.log('False positives:');
   for (const f of posted.falsePositives) console.log(`  ${f.id}:${f.line} ${f.message}`);
@@ -109,6 +155,6 @@ const out = new URL(
 );
 writeFileSync(
   out,
-  `${JSON.stringify({ provider: values.provider, posted, all, results }, null, 2)}\n`,
+  `${JSON.stringify({ provider: values.provider, runs, summary, posted, all, results }, null, 2)}\n`,
 );
 console.log(`\nSaved ${out.pathname}`);

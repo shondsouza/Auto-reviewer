@@ -84,7 +84,8 @@ export function mockGeminiDown() {
 export function mockReviewPost({ status = 200 } = {}) {
   const captured = { bodies: [] };
   captured.scope = nock(API)
-    .post(REVIEW_PATH, (body) => (captured.bodies.push(body), true))
+    // nock also runs this matcher for requests to other paths (their body is empty): skip those.
+    .post(REVIEW_PATH, (body) => (body && captured.bodies.push(body), true))
     .times(status === 200 ? 1 : 3)
     .reply(
       status,

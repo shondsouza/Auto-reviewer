@@ -32,6 +32,8 @@ const schema = z.object({
   MAX_COMMENTS_PER_PR: positiveInt(5),
   // Findings the model is less sure of than this are dropped before posting.
   MIN_CONFIDENCE: z.enum(['high', 'medium', 'low']).default('medium'),
+  // Characters of surrounding code sent with each diff (about 3 per token). 0 turns it off.
+  MAX_CONTEXT_CHARS: z.coerce.number().int().min(0).default(4500),
   LLM_TIMEOUT_MS: positiveInt(30000),
   LLM_MAX_ATTEMPTS: positiveInt(3),
   LLM_MIN_INTERVAL_MS: positiveInt(2000),
