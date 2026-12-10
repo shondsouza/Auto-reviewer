@@ -136,3 +136,43 @@ describe('evidence and hedging', () => {
     expect(run(hedged, { minConfidence: 'high' })).toMatchObject({ comments: [], unsure: 1 });
   });
 });
+
+describe('rejected findings', () => {
+  it('says why each discarded finding was discarded', () => {
+    const raw = (line, over) => ({
+      line,
+      severity: 'info',
+      category: 'bug',
+      confidence: 'high',
+      message: `finding ${line}`,
+      evidence: 'const a',
+      suggestion: '',
+      ...over,
+    });
+    const { rejected } = normalizeComments(
+      [
+        raw(1),
+        raw(2, { severity: 'critical' }),
+        raw(9),
+        raw(1, { message: 'other', evidence: 'nowhere' }),
+        raw(2, { message: 'guess', confidence: 'low' }),
+      ],
+      {
+        path: 'a.js',
+        addedLines: [1, 2],
+        limit: 1,
+        minConfidence: 'medium',
+        addedCode: new Map([
+          [1, 'const a = 1;'],
+          [2, 'const b = 2;'],
+        ]),
+      },
+    );
+    expect(rejected.map((r) => r.reason)).toEqual([
+      'not_an_added_line',
+      'evidence_not_found',
+      'low_confidence',
+      'over_the_limit',
+    ]);
+  });
+});

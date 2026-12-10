@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadCases } from '../../eval/cases.js';
-import { matchFindings, scoreResults } from '../../eval/score.js';
+import { lostBugs, matchFindings, scoreResults } from '../../eval/score.js';
 
 const bug = (line, ...categories) => ({
   line,
@@ -27,6 +27,17 @@ describe('matchFindings with two findings near one bug', () => {
     const expected = [bug(8, 'security')];
     const findings = [finding(7, { category: 'security' }), finding(8)];
     expect(matchFindings(findings, expected).map((m) => m.expected)).toEqual([expected[0], null]);
+  });
+});
+
+describe('lostBugs', () => {
+  it('reports a discarded finding only when no kept one covered that bug', () => {
+    const lost = lostBugs([
+      { id: 'lost', expected: [bug(3)], findings: [], rejected: [finding(3)] },
+      { id: 'covered', expected: [bug(3)], findings: [finding(3)], rejected: [finding(3)] },
+      { id: 'noise', expected: [], findings: [], rejected: [finding(1)] },
+    ]);
+    expect(lost.map((l) => l.id)).toEqual(['lost']);
   });
 });
 

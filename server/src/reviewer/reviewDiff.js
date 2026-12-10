@@ -23,9 +23,12 @@ class InvalidOutputError extends Error {}
  *   privateProviders?: string[],
  *   maxCommentsPerFile: number,
  *   minConfidence?: 'high'|'medium'|'low',
+ *   keepRejected?: boolean,
  *   queueOptions?: Partial<Parameters<typeof createQueue>[0]>
  * }} options `providers` are tried in order; `privateProviders` names those allowed to see a
- *   private repository's code (default: all); findings less sure than `minConfidence` are dropped
+ *   private repository's code (default: all); findings less sure than `minConfidence` are dropped;
+ *   `keepRejected` adds the discarded findings to the result (for the eval, never for production,
+ *   because they quote code)
  * @returns {(fileDiff: import('../github/files.js').FileDiff, options?: { isPrivate?: boolean }) => Promise<FileReviewResult>}
  */
 export function createReviewer({
@@ -33,6 +36,7 @@ export function createReviewer({
   maxCommentsPerFile,
   privateProviders,
   minConfidence = 'low',
+  keepRejected = false,
   queueOptions = {},
 }) {
   const lanes = providers.map((provider) => ({
@@ -76,7 +80,7 @@ export function createReviewer({
       const name = lane.provider.name;
       try {
         const raw = await askProvider(lane, messages);
-        const { comments, dropped, unsure } = normalizeComments(raw, {
+        const { comments, rejected, dropped, unsure } = normalizeComments(raw, {
           path,
           addedLines,
           addedCode: new Map(
@@ -89,7 +93,7 @@ export function createReviewer({
           { path, provider: name, comments: comments.length, dropped, unsure },
           'file reviewed',
         );
-        return result({ comments, provider: name });
+        return result({ comments, provider: name, ...(keepRejected && { rejected }) });
       } catch (err) {
         if (err instanceof InvalidOutputError) {
           // The model answered but badly twice: another provider would likely cost another
@@ -124,4 +128,5 @@ export function createReviewer({
  * @property {import('./index.js').ReviewComment[]} comments
  * @property {'groq'|'gemini'|null} provider which LLM served this file
  * @property {string|null} error set when the file could not be reviewed
+ * @property {object[]} [rejected] discarded findings, only with `keepRejected` (eval)
  */

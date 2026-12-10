@@ -33,6 +33,21 @@ export function matchFindings(findings, expected, tolerance = LINE_TOLERANCE) {
 
 const ratio = (part, whole) => (whole === 0 ? null : part / whole);
 
+/**
+ * Discarded findings that pointed at a labelled bug no kept finding covered: what the filters
+ * cost in recall.
+ * @param {{ id: string, expected: object[], findings: object[], rejected?: object[] }[]} results
+ */
+export function lostBugs(results) {
+  return results.flatMap((r) => {
+    const found = new Set(matchFindings(r.findings, r.expected).map((m) => m.expected));
+    const open = r.expected.filter((e) => !found.has(e));
+    return matchFindings(r.rejected ?? [], open)
+      .filter((m) => m.expected)
+      .map(({ finding }) => ({ id: r.id, ...finding }));
+  });
+}
+
 const HEADLINE = [
   'precision',
   'recall',

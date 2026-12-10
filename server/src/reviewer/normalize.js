@@ -42,7 +42,7 @@ function isQuoted(evidence, line, addedCode) {
  * @param {{ line: number, severity: string, category: string, confidence: string, message: string, evidence?: string, suggestion: string }[]} raw
  * @param {{ path: string, addedLines: number[], limit: number, minConfidence?: 'high'|'medium'|'low',
  *   addedCode?: Map<number, string> }} context `addedCode` maps each added line number to its text
- * @returns {{ comments: any[], dropped: number, unsure: number }}
+ * @returns {{ comments: any[], rejected: any[], dropped: number, unsure: number }}
  */
 export function normalizeComments(
   raw,
@@ -51,16 +51,28 @@ export function normalizeComments(
   const added = new Set(addedLines);
   const seen = new Set();
   const valid = [];
+  const rejected = [];
   let unsure = 0;
+  const reject = (c, reason) => {
+    const { line, category, confidence, message, evidence } = c;
+    rejected.push({ line, category, confidence, message, evidence, reason });
+  };
 
   for (const c of raw) {
     const message = clean(c.message, MAX_MESSAGE_CHARS);
     const key = `${c.line}|${c.category}|${message}`;
-    if (!added.has(c.line) || !message || seen.has(key)) continue;
-    if (addedCode && !isQuoted(c.evidence ?? '', c.line, addedCode)) continue;
+    if (!added.has(c.line) || !message || seen.has(key)) {
+      reject(c, !added.has(c.line) ? 'not_an_added_line' : !message ? 'empty' : 'duplicate');
+      continue;
+    }
+    if (addedCode && !isQuoted(c.evidence ?? '', c.line, addedCode)) {
+      reject(c, 'evidence_not_found');
+      continue;
+    }
     const confidence = c.confidence === 'high' && HEDGE.test(message) ? 'medium' : c.confidence;
     if (!meetsConfidence({ confidence }, minConfidence)) {
       unsure += 1;
+      reject(c, 'low_confidence');
       continue;
     }
     seen.add(key);
@@ -76,8 +88,12 @@ export function normalizeComments(
     });
   }
 
+  const comments = rankComments(valid, valid.length);
+  for (const c of comments.slice(limit)) rejected.push({ ...c, reason: 'over_the_limit' });
+
   return {
-    comments: rankComments(valid, limit),
+    comments: comments.slice(0, limit),
+    rejected,
     dropped: raw.length - valid.length - unsure,
     unsure,
   };

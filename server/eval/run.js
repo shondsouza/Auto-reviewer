@@ -15,7 +15,7 @@ import { createReviewer } from '../src/reviewer/reviewDiff.js';
 import { createGeminiProvider } from '../src/reviewer/providers/gemini.js';
 import { createGroqProvider } from '../src/reviewer/providers/groq.js';
 import { loadCases } from './cases.js';
-import { scoreResults, summariseRuns } from './score.js';
+import { lostBugs, scoreResults, summariseRuns } from './score.js';
 
 const { values } = parseArgs({
   options: {
@@ -73,6 +73,7 @@ if (cases.length === 0) {
 const review = createReviewer({
   providers: [providers[values.provider]()],
   maxCommentsPerFile: env.MAX_COMMENTS_PER_FILE,
+  keepRejected: true,
   // Free tiers limit tokens per minute: space requests widely and wait out 429s.
   queueOptions: { maxAttempts: 5, baseDelayMs: 5000, minIntervalMs: 8000 },
 });
@@ -81,7 +82,7 @@ async function runOnce(run) {
   const results = [];
   for (const c of cases) {
     const started = Date.now();
-    const { comments, error } = await review(c.file);
+    const { comments, rejected = [], error } = await review(c.file);
     const chars = buildMessages(c.file, { maxComments: env.MAX_COMMENTS_PER_FILE }).reduce(
       (n, m) => n + m.content.length,
       0,
@@ -90,6 +91,7 @@ async function runOnce(run) {
       id: c.id,
       expected: c.expected,
       findings: comments,
+      rejected,
       error,
       ms: Date.now() - started,
       estTokens: Math.ceil(chars / 3),
@@ -147,6 +149,26 @@ if (posted.falsePositives.length) {
   for (const f of posted.falsePositives) console.log(`  ${f.id}:${f.line} ${f.message}`);
 }
 
+// "As posted" also removes findings under MIN_CONFIDENCE here, so count those as discarded too.
+const discarded = results.map((r) => ({
+  ...r,
+  findings: r.findings.filter((f) => meetsConfidence(f, env.MIN_CONFIDENCE)),
+  rejected: [
+    ...r.rejected,
+    ...r.findings
+      .filter((f) => !meetsConfidence(f, env.MIN_CONFIDENCE))
+      .map((f) => ({ ...f, reason: 'low_confidence' })),
+  ],
+}));
+const reasons = {};
+for (const f of discarded.flatMap((r) => r.rejected)) {
+  reasons[f.reason] = (reasons[f.reason] ?? 0) + 1;
+}
+const lost = lostBugs(discarded);
+console.log('Discarded by the filters:', Object.keys(reasons).length ? reasons : 'nothing');
+console.log(`Labelled bugs lost to a filter: ${lost.length}`);
+for (const f of lost) console.log(`  ${f.id}:${f.line} [${f.reason}] ${f.message}`);
+
 const dir = new URL('./results/', import.meta.url);
 mkdirSync(dir, { recursive: true });
 const out = new URL(
@@ -155,6 +177,6 @@ const out = new URL(
 );
 writeFileSync(
   out,
-  `${JSON.stringify({ provider: values.provider, runs, summary, posted, all, results }, null, 2)}\n`,
+  `${JSON.stringify({ provider: values.provider, runs, summary, posted, all, lost, results }, null, 2)}\n`,
 );
 console.log(`\nSaved ${out.pathname}`);
