@@ -19,7 +19,8 @@ export function createGroqProvider({ apiKey, baseURL, model, timeoutMs }) {
     name: 'groq',
     async review(messages) {
       try {
-        const completion = await client.chat.completions.create({
+        // `include_reasoning` is Groq's own parameter, unknown to the OpenAI types.
+        const params = {
           model,
           messages,
           temperature: 0.1,
@@ -33,7 +34,8 @@ export function createGroqProvider({ apiKey, baseURL, model, timeoutMs }) {
           // bug-spotting task, and reasoning tokens eat the per-minute budget) and don't return it.
           reasoning_effort: 'low',
           include_reasoning: false,
-        });
+        };
+        const completion = await client.chat.completions.create(/** @type {any} */ (params));
         return completion.choices[0]?.message?.content ?? '';
       } catch (err) {
         throw toProviderError('groq', err);

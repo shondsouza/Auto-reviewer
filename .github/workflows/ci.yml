@@ -42,6 +42,8 @@ jobs:
         run: npm run lint
       - name: Formatting
         run: npm run format:check
+      - name: Type check (JSDoc)
+        run: npm run typecheck
       - name: Tests with coverage
         run: npm run coverage -- --coverage.reporter=text-summary
 

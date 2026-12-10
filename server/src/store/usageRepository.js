@@ -34,7 +34,7 @@ async function incrementWithin(id, field, amount, max, now) {
  * Reserve one file's worth of quota before it is sent to an LLM.
  * @param {{ installationId: number, estTokens: number,
  *   caps: { installationFiles: number, globalTokens: number }, now?: Date }} params
- * @returns {Promise<{ ok: true } | { ok: false, reason: 'installation' | 'global' }>}
+ * @returns {Promise<{ ok: boolean, reason?: 'installation' | 'global' }>}
  */
 export async function reserveUsage({ installationId, estTokens, caps, now = new Date() }) {
   const day = utcDay(now);

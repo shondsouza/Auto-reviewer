@@ -7,10 +7,11 @@ export const SESSION_COOKIE = PROD ? '__Host-session' : 'session';
 export const STATE_COOKIE = 'oauth_state';
 
 /** Always HttpOnly (no script can read it) and SameSite=Lax (not sent on cross-site POSTs or subrequests). */
+/** @param {{ secure?: boolean, expiresAt?: Date }} options */
 export const sessionCookieOptions = ({ secure = PROD, expiresAt }) => ({
   httpOnly: true,
   secure,
-  sameSite: 'lax',
+  sameSite: /** @type {const} */ ('lax'),
   path: '/',
   expires: expiresAt,
 });
@@ -19,7 +20,7 @@ export const sessionCookieOptions = ({ secure = PROD, expiresAt }) => ({
 export const stateCookieOptions = ({ secure = PROD }) => ({
   httpOnly: true,
   secure,
-  sameSite: 'lax',
+  sameSite: /** @type {const} */ ('lax'),
   path: '/auth',
   maxAge: 10 * 60 * 1000,
 });

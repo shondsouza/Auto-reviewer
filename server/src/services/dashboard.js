@@ -51,7 +51,8 @@ function toListItem(r, access) {
 
 /**
  * One page of reviews for the dashboard table.
- * @param {{ page: number, limit: number, repo?: string, severity?: string }} query already validated
+ * @param {{ page: number, limit: number, repo?: string,
+ *   severity?: 'critical'|'warning'|'info' }} query already validated
  * @param {Access} access who is asking (see routes/access.js)
  * @returns {Promise<{ data: object[], pagination: { page: number, limit: number, total: number, totalPages: number } }>}
  */

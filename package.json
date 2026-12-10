@@ -17,6 +17,6 @@
     "e2e:login": "npm --prefix e2e run login",
     "format:check": "npm --prefix server run format:check && npm --prefix client run format:check",
     "build": "npm --prefix client run build",
-    "check": "npm run lint && npm run format:check && npm test && npm run build"
+    "check": "npm run lint && npm run format:check && npm --prefix server run typecheck && npm test && npm run build"
   }
 }

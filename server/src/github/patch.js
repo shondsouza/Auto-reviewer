@@ -16,6 +16,7 @@ const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
  * @returns {{ lines: DiffLine[], addedLines: number[] }}
  */
 export function parsePatch(patch) {
+  /** @type {DiffLine[]} */
   const lines = [];
   if (!patch) return { lines, addedLines: [] };
 

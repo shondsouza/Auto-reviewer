@@ -80,6 +80,7 @@ export function parseUserAgent(ua = '') {
   else if (/Mac OS X|Macintosh/.test(ua)) os = 'macOS';
   else if (/Linux/.test(ua)) os = 'Linux';
 
+  /** @type {'Mobile' | 'Tablet' | 'Desktop'} */
   let device = 'Desktop';
   if (/iPad|Tablet/.test(ua) || (/Android/.test(ua) && !/Mobile/.test(ua))) device = 'Tablet';
   else if (/Mobi|iPhone|iPod|Android/.test(ua)) device = 'Mobile';

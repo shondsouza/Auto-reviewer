@@ -28,6 +28,8 @@ export {
   recordInstallation,
   recordInstallationRemoved,
 } from './installationRepository.js';
+/** @typedef {import('./reviewRepository.js').AccessScope} AccessScope */
+
 export {
   deleteReviewJob,
   deleteReviewJobsByInstallation,
