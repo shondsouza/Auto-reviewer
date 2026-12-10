@@ -203,7 +203,7 @@ function Features() {
           bullets={[
             'Groq first, Google Gemini as fallback, with retry and backoff',
             'Duplicate webhook deliveries ignored: each commit is reviewed once',
-            'Daily fair-use caps, plus opt-outs: skip-sentinel label, drafts, bot PRs',
+            'Daily fair-use caps, plus opt-outs: skip-autoreviewer label, drafts, bot PRs',
           ]}
           visual={<FlowVisual />}
           reverse
