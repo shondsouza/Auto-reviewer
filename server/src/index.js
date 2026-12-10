@@ -1,7 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
-import { drainReviewQueue } from './services/enqueueReview.js';
+import { drainReviewQueue, resumeReviewJobs } from './services/enqueueReview.js';
 import { backfillRepoIds } from './services/backfillRepoIds.js';
 import { recoverMissedDeliveries } from './services/recoverDeliveries.js';
 import { backfillExpiry, connectDb, disconnectDb, failInterruptedReviews } from './store/index.js';
@@ -35,6 +35,11 @@ backfillExpiry(env.REVIEW_RETENTION_DAYS).catch((err) =>
 failInterruptedReviews()
   .then((count) => count > 0 && logger.info({ count }, 'marked interrupted reviews as failed'))
   .catch((err) => logger.warn({ err }, 'could not mark interrupted reviews'));
+
+// Jobs the last process accepted (answered 202) but did not finish are stored: run them now.
+resumeReviewJobs()
+  .then((count) => count > 0 && logger.info({ count }, 're-queued unfinished review jobs'))
+  .catch((err) => logger.warn({ err }, 'could not re-queue unfinished review jobs'));
 
 const server = createApp().listen(env.PORT, () => {
   logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'AutoReviewer server listening');

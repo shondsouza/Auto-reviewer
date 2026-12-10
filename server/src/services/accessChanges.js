@@ -1,5 +1,7 @@
 import { logger } from '../config/logger.js';
 import {
+  deleteReviewJobsByInstallation,
+  deleteReviewJobsByRepoIds,
   deleteReviewsByInstallation,
   deleteReviewsByRepoIds,
   expireSessionAccess,
@@ -9,8 +11,8 @@ import {
 
 /**
  * Remembers what was uninstalled so a review that was already queued does not recreate data
- * that was just deleted. Process-local on purpose: the review queue is in memory too, so a
- * restart drops both. Entries are small numbers; they are cleared when access is granted again.
+ * that was just deleted. Process-local: after a restart, pending jobs of removed repositories are
+ * already gone from the stored queue (deleted below), so nothing needs remembering. Entries are small numbers; they are cleared when access is granted again.
  */
 const removedInstallations = new Set();
 // Keyed by installation and repository: a repo removed from one installation may be installed
@@ -50,6 +52,9 @@ export async function applyAccessChange(change) {
   switch (change.type) {
     case 'installation_deleted': {
       removedInstallations.add(change.installationId);
+      // Pending jobs first: one re-queued after a restart would otherwise recreate the data,
+      // because the in-memory "removed" sets above do not survive the restart.
+      await deleteReviewJobsByInstallation(change.installationId);
       const deleted = await deleteReviewsByInstallation(change.installationId);
       await recordInstallationRemoved(change.installationId);
       logger.info({ installationId: change.installationId, deleted }, 'installation removed');
@@ -57,6 +62,7 @@ export async function applyAccessChange(change) {
     }
     case 'repos_removed': {
       for (const id of change.repoIds) removedRepos.add(repoKey(change.installationId, id));
+      await deleteReviewJobsByRepoIds(change.installationId, change.repoIds);
       const deleted = await deleteReviewsByRepoIds(change.installationId, change.repoIds);
       logger.info(
         { installationId: change.installationId, repos: change.repoIds.length, deleted },

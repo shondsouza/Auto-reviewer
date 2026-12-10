@@ -1,0 +1,18 @@
+{
+  "id": "null-deref",
+  "path": "src/profile.js",
+  "description": "find() result used without a check",
+  "patch": [
+    "@@ -0,0 +1,4 @@",
+    "+export function displayName(users, id) {",
+    "+  const user = users.find((u) => u.id === id);",
+    "+  return user.name.toUpperCase();",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 3,
+      "categories": ["bug", "error-handling"]
+    }
+  ]
+}

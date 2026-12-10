@@ -22,6 +22,7 @@ class InvalidOutputError extends Error {}
  *   providers: import('./providers/gemini.js').Provider[],   tried in order
  *   privateProviders?: string[],   names allowed to see a private repository's code (default: all)
  *   maxCommentsPerFile: number,
+ *   minConfidence?: 'high'|'medium'|'low',   findings less sure than this are dropped (default: keep all)
  *   queueOptions?: Partial<Parameters<typeof createQueue>[0]>
  * }} options
  * @returns {(fileDiff: import('../github/files.js').FileDiff, options?: { isPrivate?: boolean }) => Promise<FileReviewResult>}
@@ -30,6 +31,7 @@ export function createReviewer({
   providers,
   maxCommentsPerFile,
   privateProviders,
+  minConfidence = 'low',
   queueOptions = {},
 }) {
   const lanes = providers.map((provider) => ({
@@ -73,12 +75,16 @@ export function createReviewer({
       const name = lane.provider.name;
       try {
         const raw = await askProvider(lane, messages);
-        const { comments, dropped } = normalizeComments(raw, {
+        const { comments, dropped, unsure } = normalizeComments(raw, {
           path,
           addedLines,
           limit: maxCommentsPerFile,
+          minConfidence,
         });
-        logger.info({ path, provider: name, comments: comments.length, dropped }, 'file reviewed');
+        logger.info(
+          { path, provider: name, comments: comments.length, dropped, unsure },
+          'file reviewed',
+        );
         return result({ comments, provider: name });
       } catch (err) {
         if (err instanceof InvalidOutputError) {

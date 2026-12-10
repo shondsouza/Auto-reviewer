@@ -1,0 +1,20 @@
+{
+  "id": "empty-catch",
+  "path": "src/save.js",
+  "description": "Error swallowed",
+  "patch": [
+    "@@ -0,0 +1,6 @@",
+    "+export async function saveSettings(settings) {",
+    "+  try {",
+    "+    await store.write(settings);",
+    "+  } catch (e) {}",
+    "+  return { saved: true };",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 4,
+      "categories": ["error-handling"]
+    }
+  ]
+}

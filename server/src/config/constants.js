@@ -7,3 +7,5 @@ export const CATEGORIES = Object.freeze([
   'logic',
   'performance',
 ]);
+// How sure the model is that a finding is real. Ordered most to least sure.
+export const CONFIDENCES = Object.freeze(['high', 'medium', 'low']);

@@ -1,0 +1,14 @@
+{
+  "id": "clean-parameterised-query",
+  "path": "src/users.js",
+  "description": "Safe query",
+  "patch": [
+    "@@ -1,1 +1,5 @@",
+    " import db from './db.js';",
+    "+export async function findUser(name) {",
+    "+  const rows = await db.query('SELECT * FROM users WHERE name = $1', [name]);",
+    "+  return rows[0] ?? null;",
+    "+}"
+  ],
+  "expected": []
+}

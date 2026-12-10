@@ -29,3 +29,6 @@ e2e/playwright-report/
 
 # Local Playwright MCP browser session files
 .playwright-mcp/
+
+# Evaluation runs (server/eval)
+server/eval/results/

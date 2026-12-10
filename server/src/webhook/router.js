@@ -12,12 +12,13 @@ import { verifySignature } from './verifySignature.js';
  * Express router for POST /webhooks/github.
  * Order matters: verify signature -> route event -> validate payload -> dedupe -> 202.
  * Nothing slow happens here; GitHub gives up after 10 seconds.
- * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => boolean | void,
+ * @param {{ onReviewJob: (job: import('../services/enqueueReview.js').ReviewJob) => boolean | void | Promise<boolean | void>,
  *   onFeedback?: (pr: object) => void,
  *   reviewsPaused?: boolean,
  *   onAccessChange?: (change: import('../services/accessChanges.js').AccessChange) => Promise<void> }} deps
- *   onReviewJob returns false when it refused the job (queue closed for shutdown); any other
- *   value counts as accepted.
+ *   onReviewJob returns (or resolves to) false when it refused the job (queue closed for
+ *   shutdown) and throws (or rejects) when the job could not be stored; any other value counts
+ *   as accepted.
  * @returns {import('express').Router}
  */
 export function createWebhookRouter({
@@ -100,7 +101,19 @@ export function createWebhookRouter({
       return res.json({ status: 'ignored', reason: 'paused' });
     }
 
-    if (onReviewJob(result.job) === false) {
+    let accepted;
+    try {
+      accepted = await onReviewJob(result.job);
+    } catch (err) {
+      // The job could not be stored. Answer as failed so GitHub marks the delivery failed and
+      // start-up recovery asks for it again, and drop the id so that redelivery is not a "duplicate".
+      deliveries.forget(deliveryId);
+      logger.error({ err, deliveryId }, 'could not queue review job');
+      return res
+        .status(500)
+        .json({ error: { code: 'INTERNAL_ERROR', message: 'Could not queue the review' } });
+    }
+    if (accepted === false) {
       // Shutting down: answer as failed so GitHub marks the delivery failed and start-up recovery
       // asks for it again. Drop the id too, or that redelivery would be ignored as a duplicate.
       deliveries.forget(deliveryId);

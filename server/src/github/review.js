@@ -13,7 +13,9 @@ const SEVERITY_LABEL = { critical: '🔴 Critical', warning: '🟠 Warning', inf
  * @returns {string}
  */
 export function formatCommentBody(c) {
-  const lines = [`**${SEVERITY_LABEL[c.severity]} · ${c.category}**`, '', c.message];
+  const heading = [SEVERITY_LABEL[c.severity], c.category];
+  if (c.confidence) heading.push(`${c.confidence} confidence`);
+  const lines = [`**${heading.join(' · ')}**`, '', c.message];
   if (c.suggestion) lines.push('', `**Suggestion:** ${c.suggestion}`);
   lines.push('', FEEDBACK_LINE);
   return lines.join('\n');

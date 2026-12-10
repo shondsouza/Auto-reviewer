@@ -1,0 +1,14 @@
+{
+  "id": "clean-text-content",
+  "path": "src/comments.js",
+  "description": "Safe DOM write",
+  "patch": [
+    "@@ -0,0 +1,5 @@",
+    "+export function showComment(el, comment) {",
+    "+  const p = document.createElement('p');",
+    "+  p.textContent = comment.text;",
+    "+  el.replaceChildren(p);",
+    "+}"
+  ],
+  "expected": []
+}

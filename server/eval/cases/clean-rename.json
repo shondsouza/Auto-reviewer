@@ -1,0 +1,13 @@
+{
+  "id": "clean-rename",
+  "path": "src/sum.js",
+  "description": "Pure rename",
+  "patch": [
+    "@@ -1,3 +1,3 @@",
+    " export function total(items) {",
+    "-  return items.reduce((s, i) => s + i.price, 0);",
+    "+  return items.reduce((sum, item) => sum + item.price, 0);",
+    " }"
+  ],
+  "expected": []
+}

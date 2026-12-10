@@ -15,7 +15,9 @@ Code: `server/src/webhook/verifySignature.js`, `router.js`.
 
 ## 2. Answer fast, work later
 
-GitHub counts a delivery as failed after 10 seconds. A review takes minutes. So the handler does only cheap work (verify, validate, de-duplicate), puts the job on a queue, and answers `202 Accepted`. The slow work happens afterwards, in the background.
+GitHub counts a delivery as failed after 10 seconds. A review takes minutes. So the handler does only cheap work (verify, validate, de-duplicate), saves the job, puts it on a queue, and answers `202 Accepted`. The slow work happens afterwards, in the background.
+
+`202` is a promise. A queue held only in memory breaks it when the process restarts, so the job is written to MongoDB first and deleted when the review finishes (an **outbox**). Whatever is left at start-up is run again, and a job that was started 3 times without finishing is dropped, because it is probably what kills the process.
 
 Code: `server/src/webhook/router.js`, `server/src/services/enqueueReview.js`.
 
@@ -101,4 +103,4 @@ Tests never call the network. `nock` answers GitHub and LLM requests with canned
 
 ## 12. Reading your own code critically
 
-`docs/CODE_REVIEW.md` is the self-review. Notice its shape: what was checked, what was found and fixed, and what was found and **left alone, with the reason**. Honest limitations (no login on the dashboard, an in-memory queue) are stated in the README rather than hidden.
+`docs/CODE_REVIEW.md` is the self-review. Notice its shape: what was checked, what was found and fixed, and what was found and **left alone, with the reason**. Honest limitations (at the time: no login on the dashboard, an in-memory queue; both since fixed) are stated in the README rather than hidden, and marked resolved rather than deleted when they are fixed.

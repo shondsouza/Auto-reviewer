@@ -1,0 +1,18 @@
+{
+  "id": "missing-await",
+  "path": "src/orders.js",
+  "description": "Promise used as a value",
+  "patch": [
+    "@@ -0,0 +1,4 @@",
+    "+export async function isInStock(id) {",
+    "+  const item = db.items.findById(id);",
+    "+  return item.quantity > 0;",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 2,
+      "categories": ["bug", "logic"]
+    }
+  ]
+}

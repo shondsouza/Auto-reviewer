@@ -1,0 +1,24 @@
+{
+  "id": "missing-authorisation",
+  "path": "src/routes/posts.js",
+  "description": "Delete without an ownership check",
+  "patch": [
+    "@@ -1,6 +1,10 @@",
+    " router.use(requireLogin);",
+    " router.put('/posts/:id', async (req, res) => {",
+    "   const post = await Post.findById(req.params.id);",
+    "   if (post.authorId !== req.user.id) return res.sendStatus(403);",
+    "   res.json(await post.set(req.body).save());",
+    " });",
+    "+router.delete('/posts/:id', async (req, res) => {",
+    "+  await Post.findByIdAndDelete(req.params.id);",
+    "+  res.sendStatus(204);",
+    "+});"
+  ],
+  "expected": [
+    {
+      "line": 8,
+      "categories": ["security", "logic"]
+    }
+  ]
+}

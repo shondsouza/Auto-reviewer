@@ -38,6 +38,7 @@ describe('reviewDiff', () => {
           line: 2,
           severity: 'critical',
           category: 'security',
+          confidence: 'high',
           message: 'SQL injection.',
           suggestion: 'Use placeholders.',
         },

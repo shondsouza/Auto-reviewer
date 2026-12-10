@@ -1,0 +1,18 @@
+{
+  "id": "foreach-async",
+  "path": "src/notify.js",
+  "description": "forEach does not await",
+  "patch": [
+    "@@ -0,0 +1,4 @@",
+    "+export async function notifyAll(users) {",
+    "+  users.forEach(async (u) => await sendEmail(u));",
+    "+  await markAllNotified(users);",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 2,
+      "categories": ["bug", "error-handling"]
+    }
+  ]
+}

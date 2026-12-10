@@ -1,0 +1,13 @@
+{
+  "id": "clean-promise-all",
+  "path": "src/notify.js",
+  "description": "Concurrent sends awaited",
+  "patch": [
+    "@@ -0,0 +1,4 @@",
+    "+export async function notifyAll(users) {",
+    "+  await Promise.all(users.map((u) => sendEmail(u)));",
+    "+  await markAllNotified(users);",
+    "+}"
+  ],
+  "expected": []
+}

@@ -85,19 +85,19 @@ describe('webhook to posted review (GitHub and LLM mocked)', () => {
           path: 'src/users.js',
           line: 2,
           side: 'RIGHT',
-          body: '**🔴 Critical · security**\n\nThe query is built from user input, which allows SQL injection.\n\n**Suggestion:** Use a parameterised query.\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
+          body: '**🔴 Critical · security · high confidence**\n\nThe query is built from user input, which allows SQL injection.\n\n**Suggestion:** Use a parameterised query.\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
         },
         {
           path: 'src/orders.js',
           line: 2,
           side: 'RIGHT',
-          body: '**🟠 Warning · bug**\n\nsave() is async but is not awaited.\n\n**Suggestion:** await save(x)\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
+          body: '**🟠 Warning · bug · high confidence**\n\nsave() is async but is not awaited.\n\n**Suggestion:** await save(x)\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
         },
         {
           path: 'src/users.js',
           line: 3,
           side: 'RIGHT',
-          body: '**🔵 Info · performance**\n\nThis runs a query inside a loop.\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
+          body: '**🔵 Info · performance · high confidence**\n\nThis runs a query inside a loop.\n\n<sub>Was this helpful? React with 👍 or 👎.</sub>',
         },
       ],
     });

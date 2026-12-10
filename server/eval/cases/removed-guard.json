@@ -1,0 +1,19 @@
+{
+  "id": "removed-guard",
+  "path": "src/withdraw.js",
+  "description": "Balance check deleted",
+  "patch": [
+    "@@ -1,4 +1,4 @@",
+    " export async function withdraw(account, amount) {",
+    "-  if (amount > account.balance) throw new Error('insufficient funds');",
+    "+  account.balance -= amount;",
+    "   await account.save();",
+    " }"
+  ],
+  "expected": [
+    {
+      "line": 2,
+      "categories": ["logic", "bug"]
+    }
+  ]
+}
