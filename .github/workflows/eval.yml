@@ -1,7 +1,8 @@
 name: Review quality eval
 
-# Measures the reviewer on the labelled cases once a week. Needs its own free Groq key in the
-# EVAL_GROQ_API_KEY secret, so it never spends the deployed bot's quota. Skipped without it.
+# Measures the reviewer on the labelled cases once a week, using the EVAL_GROQ_API_KEY secret
+# (skipped without it). Groq's limits are per organisation: a key from the deployed bot's
+# organisation spends its daily quota, which is why this runs once, early on a Sunday (UTC).
 on:
   schedule:
     - cron: '23 3 * * 0'

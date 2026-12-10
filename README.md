@@ -157,7 +157,7 @@ npm --prefix server run eval -- --no-context          # without the surrounding 
 npm --prefix server run eval -- --only sql-injection,off-by-one
 ```
 
-It uses your real keys: one run spends a large part of Groq's free daily quota, which a deployed bot using the same key shares. Results are saved in `server/eval/results/` (git-ignored).
+It uses your real keys: one run spends a large part of Groq's free daily quota, which a deployed bot in the same Groq organisation shares (limits are per organisation, so a second key does not help). Results are saved in `server/eval/results/` (git-ignored).
 
 ## Website and dashboard
 

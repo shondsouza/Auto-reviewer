@@ -99,7 +99,7 @@ Re-run and update the table whenever the prompt, model or context changes. The P
 
 ### 3.4 Run it regularly
 
-A weekly GitHub Actions workflow with `GROQ_API_KEY` as a secret, saving the results as a workflow artifact. Cost $0, but it spends the hosted daily quota: use a separate free Groq key, or run it at a quiet hour.
+A weekly GitHub Actions workflow with `GROQ_API_KEY` as a secret, saving the results as a workflow artifact. Cost $0, but it spends the hosted daily quota, because Groq's limits are per organisation and not per key: run it at a quiet hour.
 
 ### 3.5 Make confidence and evidence count
 
@@ -237,4 +237,4 @@ Each item becomes one GitHub issue and one PR. Every PR keeps the existing gate 
 2. **Canonical URLs** (6.1): `autoreviewer.shondsouza.in` for the site, and a custom subdomain for the API?
 3. **New opt-out name** (6.1): `skip-autoreviewer`, or something shorter?
 4. **`LEARNING.md`** (5.1): keep it in view, merge it into `ARCHITECTURE.md`, or archive it?
-5. **Weekly eval key** (3.4): a separate free Groq key, or share the production one?
+5. **Weekly eval** (3.4): accept that it spends part of the production quota once a week?
