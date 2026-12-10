@@ -20,6 +20,23 @@ describe('normalizeComments', () => {
     expect(dropped).toBe(0);
   });
 
+  it('keeps the confidence, and drops findings below the minimum without counting them as invalid', () => {
+    const { comments, dropped, unsure } = normalizeComments(
+      [
+        raw({ line: 2, confidence: 'high' }),
+        raw({ line: 3, confidence: 'low' }),
+        raw({ line: 10, confidence: 'medium' }),
+      ],
+      { ...ctx, minConfidence: 'medium' },
+    );
+    expect(comments.map((c) => [c.line, c.confidence])).toEqual([
+      [2, 'high'],
+      [10, 'medium'],
+    ]);
+    expect(unsure).toBe(1);
+    expect(dropped).toBe(0);
+  });
+
   it('drops hallucinated lines: outside the diff, context lines, zero and negative', () => {
     // 1 is a context line in the file, 99 does not exist
     const { comments, dropped } = normalizeComments(

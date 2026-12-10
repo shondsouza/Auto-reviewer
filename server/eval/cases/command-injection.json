@@ -1,0 +1,21 @@
+{
+  "id": "command-injection",
+  "path": "src/thumbnail.js",
+  "description": "Filename passed to a shell",
+  "patch": [
+    "@@ -1,1 +1,7 @@",
+    " import { exec } from 'node:child_process';",
+    "+export function thumbnail(req, res) {",
+    "+  exec(`convert uploads/${req.query.file} -resize 100x100 out.png`, (err) => {",
+    "+    if (err) return res.sendStatus(500);",
+    "+    res.sendStatus(204);",
+    "+  });",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 3,
+      "categories": ["security"]
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { Admin } from '../../src/store/adminModel.js';
 import { connectDb, disconnectDb } from '../../src/store/index.js';
 import { Review } from '../../src/store/reviewModel.js';
+import { ReviewJob } from '../../src/store/reviewJobModel.js';
 import { Usage } from '../../src/store/usageModel.js';
 import { Session } from '../../src/store/sessionModel.js';
 import { VisitLog } from '../../src/store/visitLogModel.js';
@@ -22,6 +23,7 @@ export async function startTestDb() {
     clear: () =>
       Promise.all([
         Review.deleteMany({}),
+        ReviewJob.deleteMany({}),
         Session.deleteMany({}),
         Usage.deleteMany({}),
         Visit.deleteMany({}),

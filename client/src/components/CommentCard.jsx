@@ -42,6 +42,14 @@ export default function CommentCard({ comment, prUrl = null }) {
         <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-xs text-ink-2">
           {comment.category}
         </span>
+        {comment.confidence && (
+          <span
+            className="rounded-full bg-white/[0.08] px-2 py-0.5 text-xs text-ink-2"
+            title="How sure the AI was that this is a real problem"
+          >
+            {comment.confidence} confidence
+          </span>
+        )}
         <Location comment={comment} prUrl={prUrl} />
       </div>
       <p className="mt-2 text-sm">{comment.message}</p>

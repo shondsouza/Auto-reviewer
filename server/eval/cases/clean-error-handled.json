@@ -1,0 +1,18 @@
+{
+  "id": "clean-error-handled",
+  "path": "src/save.js",
+  "description": "Error handled and logged",
+  "patch": [
+    "@@ -0,0 +1,9 @@",
+    "+export async function saveSettings(settings) {",
+    "+  try {",
+    "+    await store.write(settings);",
+    "+    return { saved: true };",
+    "+  } catch (err) {",
+    "+    logger.error({ err }, 'could not save settings');",
+    "+    return { saved: false };",
+    "+  }",
+    "+}"
+  ],
+  "expected": []
+}

@@ -17,6 +17,7 @@ export function answer(...comments) {
       line: 2,
       severity: 'warning',
       category: 'bug',
+      confidence: 'high',
       message: 'Something is wrong.',
       suggestion: '',
       ...c,

@@ -1,0 +1,18 @@
+{
+  "id": "path-traversal",
+  "path": "src/download.js",
+  "description": "Path built from a request parameter",
+  "patch": [
+    "@@ -1,1 +1,4 @@",
+    " import path from 'node:path';",
+    "+export function download(req, res) {",
+    "+  res.sendFile(path.join('/srv/files', req.params.name));",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 3,
+      "categories": ["security"]
+    }
+  ]
+}

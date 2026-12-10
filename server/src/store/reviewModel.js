@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CATEGORIES, SEVERITIES } from '../config/constants.js';
+import { CATEGORIES, CONFIDENCES, SEVERITIES } from '../config/constants.js';
 
 const { Schema } = mongoose;
 
@@ -13,6 +13,8 @@ const commentSchema = new Schema(
       enum: CATEGORIES,
       required: true,
     },
+    // Not required: reviews saved before confidence existed have none.
+    confidence: { type: String, enum: CONFIDENCES },
     message: { type: String, required: true },
     suggestion: String,
     // 👍 / 👎 counts read from GitHub when the PR closed. Counts only, never who reacted.

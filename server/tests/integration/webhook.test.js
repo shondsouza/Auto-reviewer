@@ -143,6 +143,19 @@ describe('POST /webhooks/github', () => {
       expect(onReviewJob).toHaveBeenCalledTimes(2);
     });
 
+    it('answers 500 when the job could not be stored, and accepts the redelivery', async () => {
+      // A 202 promises the job survives a restart; without the database that cannot be kept.
+      onReviewJob.mockRejectedValueOnce(new Error('db down'));
+      const payload = loadFixture('pull_request.opened');
+      const failed = await postWebhook(app, payload, { delivery: 'db-down' });
+      expect(failed.status).toBe(500);
+      expect(failed.body.error.code).toBe('INTERNAL_ERROR');
+
+      const retry = await postWebhook(app, payload, { delivery: 'db-down' });
+      expect(retry.status).toBe(202);
+      expect(onReviewJob).toHaveBeenCalledTimes(2);
+    });
+
     it('does not burn a delivery id on an invalid payload, so GitHub can redeliver', async () => {
       const bad = { ...loadFixture('pull_request.opened'), number: 'nope' };
       expect((await postWebhook(app, bad, { delivery: 'retry-me' })).status).toBe(400);

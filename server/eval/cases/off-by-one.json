@@ -1,0 +1,21 @@
+{
+  "id": "off-by-one",
+  "path": "src/sum.js",
+  "description": "Loop reads past the end",
+  "patch": [
+    "@@ -0,0 +1,7 @@",
+    "+export function total(items) {",
+    "+  let sum = 0;",
+    "+  for (let i = 0; i <= items.length; i++) {",
+    "+    sum += items[i].price;",
+    "+  }",
+    "+  return sum;",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 3,
+      "categories": ["bug", "logic"]
+    }
+  ]
+}

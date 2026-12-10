@@ -29,6 +29,15 @@ export {
   recordInstallationRemoved,
 } from './installationRepository.js';
 export {
+  deleteReviewJob,
+  deleteReviewJobsByInstallation,
+  deleteReviewJobsByRepoIds,
+  listReviewJobs,
+  releaseInterruptedClaim,
+  saveReviewJob,
+  startReviewJob,
+} from './reviewJobRepository.js';
+export {
   backfillExpiry,
   claimReview,
   completeReview,

@@ -13,6 +13,7 @@ export { rankComments } from './rank.js';
  * @property {number} line a line added in the PR
  * @property {'critical'|'warning'|'info'} severity
  * @property {'bug'|'security'|'error-handling'|'logic'|'performance'} category
+ * @property {'high'|'medium'|'low'} [confidence] how sure the model is (absent on old reviews)
  * @property {string} message
  * @property {string} [suggestion]
  */
@@ -44,6 +45,7 @@ export function reviewDiff(fileDiff, options) {
     ],
     privateProviders: env.ALLOW_GEMINI_FOR_PRIVATE_REPOS ? ['groq', 'gemini'] : ['groq'],
     maxCommentsPerFile: env.MAX_COMMENTS_PER_FILE,
+    minConfidence: env.MIN_CONFIDENCE,
     queueOptions: { maxAttempts: env.LLM_MAX_ATTEMPTS, minIntervalMs: env.LLM_MIN_INTERVAL_MS },
   });
   return reviewer(fileDiff, options);

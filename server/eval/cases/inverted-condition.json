@@ -1,0 +1,19 @@
+{
+  "id": "inverted-condition",
+  "path": "src/cart.js",
+  "description": "Condition does the opposite of the name",
+  "patch": [
+    "@@ -0,0 +1,5 @@",
+    "+// Free shipping for orders of 50 or more",
+    "+export function shippingCost(total) {",
+    "+  if (total < 50) return 0;",
+    "+  return 5;",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 3,
+      "categories": ["logic", "bug"]
+    }
+  ]
+}

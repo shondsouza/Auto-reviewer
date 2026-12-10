@@ -30,6 +30,8 @@ const schema = z.object({
   MAX_FILES_PER_PR: positiveInt(10),
   MAX_COMMENTS_PER_FILE: positiveInt(3),
   MAX_COMMENTS_PER_PR: positiveInt(5),
+  // Findings the model is less sure of than this are dropped before posting.
+  MIN_CONFIDENCE: z.enum(['high', 'medium', 'low']).default('medium'),
   LLM_TIMEOUT_MS: positiveInt(30000),
   LLM_MAX_ATTEMPTS: positiveInt(3),
   LLM_MIN_INTERVAL_MS: positiveInt(2000),

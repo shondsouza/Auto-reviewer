@@ -1,0 +1,18 @@
+{
+  "id": "assignment-in-condition",
+  "path": "src/access.js",
+  "description": "= instead of ===",
+  "patch": [
+    "@@ -0,0 +1,4 @@",
+    "+export function canEdit(user) {",
+    "+  if (user.role = 'admin') return true;",
+    "+  return false;",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 2,
+      "categories": ["bug", "logic", "security"]
+    }
+  ]
+}

@@ -67,6 +67,7 @@ describe('the pipeline saves what it did', () => {
         line: 2,
         severity: 'critical',
         category: 'security',
+        confidence: 'high',
         message: 'Injection.',
         reactions: { up: 0, down: 0 },
       },

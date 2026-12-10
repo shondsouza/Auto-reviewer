@@ -73,7 +73,14 @@ describe('output schema', () => {
     expect(text).not.toMatch(/\$schema|minimum|maximum|minLength/);
     const item = llmOutputJsonSchema.properties.comments.items;
     expect(item.additionalProperties).toBe(false);
-    expect(item.required).toEqual(['line', 'severity', 'category', 'message', 'suggestion']);
+    expect(item.required).toEqual([
+      'line',
+      'severity',
+      'category',
+      'confidence',
+      'message',
+      'suggestion',
+    ]);
     expect(item.properties.severity.enum).toEqual(['critical', 'warning', 'info']);
   });
 });

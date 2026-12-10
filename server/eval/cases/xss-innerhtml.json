@@ -1,0 +1,17 @@
+{
+  "id": "xss-innerhtml",
+  "path": "src/comments.js",
+  "description": "Untrusted text written as HTML",
+  "patch": [
+    "@@ -0,0 +1,3 @@",
+    "+export function showComment(el, comment) {",
+    "+  el.innerHTML = '<p>' + comment.text + '</p>';",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 2,
+      "categories": ["security"]
+    }
+  ]
+}

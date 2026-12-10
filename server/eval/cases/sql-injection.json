@@ -1,0 +1,19 @@
+{
+  "id": "sql-injection",
+  "path": "src/users.js",
+  "description": "User input concatenated into SQL",
+  "patch": [
+    "@@ -1,1 +1,5 @@",
+    " import db from './db.js';",
+    "+export async function findUser(req, res) {",
+    "+  const rows = await db.query(\"SELECT * FROM users WHERE name = '\" + req.query.name + \"'\");",
+    "+  res.json(rows);",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 3,
+      "categories": ["security"]
+    }
+  ]
+}

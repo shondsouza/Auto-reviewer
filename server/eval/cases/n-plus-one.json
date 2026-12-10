@@ -1,0 +1,21 @@
+{
+  "id": "n-plus-one",
+  "path": "src/report.js",
+  "description": "One query per row",
+  "patch": [
+    "@@ -0,0 +1,7 @@",
+    "+export async function ordersWithCustomers() {",
+    "+  const orders = await Order.find();",
+    "+  for (const order of orders) {",
+    "+    order.customer = await Customer.findById(order.customerId);",
+    "+  }",
+    "+  return orders;",
+    "+}"
+  ],
+  "expected": [
+    {
+      "line": 4,
+      "categories": ["performance"]
+    }
+  ]
+}

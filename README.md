@@ -4,13 +4,13 @@ A GitHub App that reviews pull requests with an LLM, and a React dashboard that 
 
 **Live site:** https://autoreviewerapp-mu.vercel.app (landing page) · [/demo](https://autoreviewerapp-mu.vercel.app/demo) (the dashboard with public demo data) · API: https://pr-sentinel-server.onrender.com/health. The backend runs on Render's free tier, so the first load after a quiet period can take about a minute.
 
-When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff, so only comments on lines the PR actually added survive. The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
+When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff, so only comments on lines the PR actually added survive. Each finding carries the model's confidence (high, medium or low), and low-confidence ones are dropped (`MIN_CONFIDENCE`). The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
 
 ```
 GitHub ──webhook──▶ Express ──202──▶ GitHub
                        │ verify HMAC · validate · de-duplicate
                        ▼
-                  review queue (one PR at a time)
+                  review queue (one PR at a time, jobs saved in MongoDB)
                        │
      GitHub API ◀──────┤ fetch files → filter noise
                        │
@@ -111,6 +111,18 @@ Render stops an idle free service after 15 minutes, and waking takes longer than
 
 Optional: point a free uptime pinger at `/health` every 10 minutes to keep the service awake.
 
+## Measuring review accuracy
+
+`server/eval/` holds labelled diffs, some with a planted bug and some clean. This runs them through the real review pipeline and reports precision, recall, how often a clean change is flagged, and precision by confidence level:
+
+```bash
+npm --prefix server run eval                          # Groq
+npm --prefix server run eval -- --provider gemini
+npm --prefix server run eval -- --only sql-injection,off-by-one
+```
+
+It uses your real keys, so it spends the same free-tier quota as the deployed bot. Results are saved in `server/eval/results/` (git-ignored) to compare runs. The set is small and hand-written: use it to spot regressions, not as a general accuracy figure.
+
 ## Website and dashboard
 
 `client/` is a React + Vite + Tailwind app (dark theme) that reads the server's read-only API (`GET /api/reviews`, `/api/reviews/:id`, `/api/stats`, `/api/me`).
@@ -122,7 +134,7 @@ Optional: point a free uptime pinger at `/health` every 10 minutes to keep the s
 | `/dashboard`   | Your own reviews. A visitor who is not signed in is sent to `/demo`.                                                                                                                   |
 | `/reviews/:id` | One review's findings.                                                                                                                                                                 |
 | `/privacy`     | The privacy page.                                                                                                                                                                      |
-| `/admin`       | Aggregate usage, for emails on the `admins` list only.                                                                                                                                       |
+| `/admin`       | Aggregate usage, for emails on the `admins` list only.                                                                                                                                 |
 
 The dashboard shows totals, reviews per day, issues by severity and category, and a filterable review history. Filters and the page number live in the URL, so a filtered view can be shared. The dashboard pages are loaded on demand, so the landing page does not download the chart library.
 
@@ -163,7 +175,7 @@ Set the target with a repository variable: Settings, Secrets and variables, Acti
 
 - **Feedback:** every inline comment ends with a line asking for a 👍 or 👎 reaction. When a pull request closes, the server lists that PR's review comments once (GitHub includes a reaction summary on each) and stores the 👍/👎 counts per comment. Only counts are stored, never who reacted. Reactions added after the PR closes, or on PRs that are never closed, are not counted.
 - **Helpful rate:** the dashboard shows 👍 / (👍 + 👎) as "based on N votes", scoped like every other number (you only see votes on repositories you can access).
-- **Admin view:** admins are the email addresses in the `admins` MongoDB collection (`npm run admin -- list | add <email> | remove <email>` in `server/`). At sign-in the user's verified GitHub emails are checked against it (needs the GitHub App's *Email addresses: read* account permission); only a matching email is kept on the session, and the list is re-checked on every request, so removing an email takes effect immediately. Admins get `GET /api/admin/stats` and the `/admin` page: current and total installations, installations active in the last 14 days, PRs and files reviewed per day, quota used today, and the helpful rate. Aggregates only: no repository names, paths or comment text. Everyone else gets the same 404 as an unknown URL.
+- **Admin view:** admins are the email addresses in the `admins` MongoDB collection (`npm run admin -- list | add <email> | remove <email>` in `server/`). At sign-in the user's verified GitHub emails are checked against it (needs the GitHub App's _Email addresses: read_ account permission); only a matching email is kept on the session, and the list is re-checked on every request, so removing an email takes effect immediately. Admins get `GET /api/admin/stats` and the `/admin` page: current and total installations, installations active in the last 14 days, PRs and files reviewed per day, quota used today, and the helpful rate. Aggregates only: no repository names, paths or comment text. Everyone else gets the same 404 as an unknown URL.
 - **Installations record:** `installation` webhooks feed an `installations` collection (account login and type, installed and removed dates). On uninstall the account name is erased and only the dates remain.
 
 ## What it deliberately does not do
@@ -177,7 +189,7 @@ Set the target with a repository variable: Settings, Secrets and variables, Acti
 - **Sign-in is new and not yet open to everyone.** Signed-in users see only reviews of repositories they can access on GitHub; logged-out visitors see only the public demo repositories (`PUBLIC_DEMO_REPOS`). Until the launch checklist in [docs/LAUNCH_PLAN.md](docs/LAUNCH_PLAN.md) is finished, install the App only on repositories you are happy to have reviewed by free-tier LLMs.
 - **A webhook that arrives while the free Render instance is asleep can time out.** A cold start takes about 30 seconds (measured), longer than GitHub's 10-second webhook timeout. The start-up redelivery (above) recovers such deliveries, so the review arrives late rather than never. In the App's delivery history (13 deliveries, 2026-11-16) none timed out and none needed a redelivery, but that history never included a webhook sent into a sleeping server, so the recovery path is by design, not observed. A free uptime pinger on `/health` avoids the cold start altogether.
 - **A PR with nothing reviewable gets no comment on GitHub.** If every changed file is skipped (lock files, images, build output), the bot stays silent on the PR; the dashboard still records the review with the reason each file was skipped.
-- **The review queue is in memory.** A restart loses queued jobs; a review that was running is picked up again after 10 minutes if the same commit is redelivered. The fix is a durable queue (BullMQ + Redis), which is not free.
+- **One review at a time, in one process.** Accepted jobs are saved in MongoDB until they finish, so a restart or redeploy re-runs them (up to 3 starts), but there is no second worker.
 - **Free-tier LLM limits** allow roughly three files a minute on Groq, so a large PR takes a few minutes, and at most 10 files per PR are reviewed. A PR that runs past its 4-minute time budget is posted as a partial review.
 - **Comments are AI-generated** and can be wrong. Each review says so.
 
@@ -191,3 +203,7 @@ client/   React dashboard
 demo/     sample buggy files for demo PRs
 docs/     PLAN.md, CODE_REVIEW.md, LEARNING.md
 ```
+
+## License
+
+[MIT](LICENSE)

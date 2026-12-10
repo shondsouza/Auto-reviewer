@@ -1,0 +1,13 @@
+{
+  "id": "clean-guarded-access",
+  "path": "src/profile.js",
+  "description": "Missing value handled",
+  "patch": [
+    "@@ -0,0 +1,4 @@",
+    "+export function displayName(users, id) {",
+    "+  const user = users.find((u) => u.id === id);",
+    "+  return user?.name?.toUpperCase() ?? 'Unknown';",
+    "+}"
+  ],
+  "expected": []
+}
