@@ -76,3 +76,13 @@ export function formatTimeSpent(ms) {
   if (m < 60) return `${m}m ${s % 60}s`;
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
+
+/** "just now", "45s ago", "3m ago", "2h ago", "3d ago". */
+export function formatAgo(at, now = Date.now()) {
+  const s = Math.max(0, Math.floor((now - new Date(at).getTime()) / 1000));
+  if (s < 5) return 'just now';
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86_400)}d ago`;
+}
