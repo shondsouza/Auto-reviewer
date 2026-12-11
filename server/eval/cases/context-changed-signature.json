@@ -1,0 +1,30 @@
+{
+  "id": "context-changed-signature",
+  "path": "src/price.js",
+  "description": "A new required parameter, and the caller in the same file was not updated",
+  "patch": [
+    "@@ -1,3 +1,3 @@",
+    "-export function formatPrice(amount) {",
+    "-  return 'USD ' + amount.toFixed(2);",
+    "+export function formatPrice(amount, currency) {",
+    "+  return currency.toUpperCase() + ' ' + amount.toFixed(2);",
+    " }"
+  ],
+  "source": [
+    "export function formatPrice(amount, currency) {",
+    "  return currency.toUpperCase() + ' ' + amount.toFixed(2);",
+    "}",
+    "",
+    "export function receipt(order) {",
+    "  const lines = order.items.map((i) => i.name);",
+    "  lines.push('Total: ' + formatPrice(order.total));",
+    "  return lines.join(', ');",
+    "}"
+  ],
+  "expected": [
+    {
+      "line": 1,
+      "categories": ["bug", "logic"]
+    }
+  ]
+}

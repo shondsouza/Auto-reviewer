@@ -2,7 +2,10 @@ import {
   countInstallations,
   getAdminReviewStats,
   getDayUsage,
+  getSessionStats,
   getVisitStats,
+  listOnlineSessions,
+  listRecentSessions,
   listRecentVisits,
 } from '../store/index.js';
 import { env } from '../config/env.js';
@@ -20,7 +23,8 @@ export const isAdmin = (user) => user?.isAdmin === true;
 /**
  * Operator numbers: installs, activity per day, quota used today, helpful rate and site visits.
  * Review numbers are aggregates only: no repository names, file paths or comment text. Site
- * visits also include the 50 newest page views in detail. "Visitors" over several days
+ * visits also include the 50 newest page views and visits in detail, who is online now, and
+ * where the last 7 days of visits came from. "Visitors" over several days
  * is a sum of daily uniques: hashes change every day, so one person on two days counts twice.
  * @param {Date} [now] injectable for tests
  */
@@ -29,13 +33,17 @@ export async function getAdminStats(now = new Date()) {
   const days = Array.from({ length: DAYS }, (_, i) =>
     new Date(today - (DAYS - 1 - i) * DAY_MS).toISOString().slice(0, 10),
   );
-  const [installs, reviews, usage, visits, recentVisits] = await Promise.all([
-    countInstallations(),
-    getAdminReviewStats({ since: new Date(`${days[0]}T00:00:00.000Z`) }),
-    getDayUsage(now),
-    getVisitStats({ since: days[0] }),
-    listRecentVisits({ limit: 50 }),
-  ]);
+  const [installs, reviews, usage, visits, recentVisits, online, sessions, engagement] =
+    await Promise.all([
+      countInstallations(),
+      getAdminReviewStats({ since: new Date(`${days[0]}T00:00:00.000Z`) }),
+      getDayUsage(now),
+      getVisitStats({ since: days[0] }),
+      listRecentVisits({ limit: 50 }),
+      listOnlineSessions({ now }),
+      listRecentSessions({ limit: 50 }),
+      getSessionStats({ since: new Date(now.getTime() - 7 * DAY_MS) }),
+    ]);
   const perDay = new Map(reviews.perDay.map((d) => [d.date, d]));
   const visitsPerDay = new Map(visits.perDay.map((d) => [d.date, d]));
   const rows = days.map((date) => ({
@@ -57,6 +65,10 @@ export async function getAdminStats(now = new Date()) {
       topPages: visits.topPages,
       topReferrers: visits.topReferrers,
       recent: recentVisits,
+      // Visits (one browser tab each) rather than single page views.
+      online,
+      sessions,
+      last7DaysVisits: engagement,
     },
     quotaToday: {
       tokens: usage.tokens,

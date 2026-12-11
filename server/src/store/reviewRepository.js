@@ -231,7 +231,7 @@ const countsOf = (rows) => Object.fromEntries(rows.map((r) => [r._id, r.n]));
  * Aggregate numbers for the dashboard. Reviews still in progress are ignored.
  * @param {{ since: Date, scope: AccessScope }} params start of the per-day window, and who is asking
  * @returns {Promise<{ reviews: number, bySeverity: Record<string, number>, byCategory: Record<string, number>,
- *   perDay: { date: string, count: number }[], repos: string[] }>} days are UTC "YYYY-MM-DD"; days with no
+ *   perDay: { date: string, count: number }[], repos: string[], votes: { up: number, down: number } }>} days are UTC "YYYY-MM-DD"; days with no
  *   reviews are absent (the service fills them in)
  */
 export async function getReviewStats({ since, scope }) {
@@ -288,10 +288,10 @@ export async function getReviewStats({ since, scope }) {
  */
 export async function findPostedReviewsForPr({ repoId, prNumber }) {
   const docs = await Review.find(
-    { repoId, prNumber, githubReviewId: { $type: 'number' } },
+    /** @type {any} */ ({ repoId, prNumber, githubReviewId: { $type: 'number' } }),
     { githubReviewId: 1, 'comments.path': 1, 'comments.line': 1 },
   ).lean();
-  return docs.map((d) => ({
+  return docs.map((/** @type {any} */ d) => ({
     id: String(d._id),
     githubReviewId: d.githubReviewId,
     comments: d.comments,

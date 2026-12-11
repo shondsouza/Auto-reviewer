@@ -49,6 +49,7 @@ function parseRetryAfterMs(err) {
  * @param {unknown} err
  * @returns {ProviderError}
  */
+/** @type {(provider: string, err: any) => ProviderError} */
 export function toProviderError(provider, err) {
   if (err instanceof ProviderError) return err;
   return new ProviderError(provider, {

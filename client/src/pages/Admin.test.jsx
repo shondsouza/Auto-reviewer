@@ -34,11 +34,11 @@ describe('Admin page', () => {
     open();
     expect(await screen.findByRole('heading', { name: 'Visitors' })).toBeInTheDocument();
     const stat = (label) => screen.getByText(label).closest('div');
-    expect(within(stat('Visits today')).getByText('9')).toBeInTheDocument();
+    expect(within(stat('Page views today')).getByText('9')).toBeInTheDocument();
     expect(within(stat('Visitors, 7 days')).getByText('21')).toBeInTheDocument();
     expect(screen.getByText('(direct)')).toBeInTheDocument();
 
-    const table = screen.getByRole('table', { name: 'Recent visits' });
+    const table = screen.getByRole('table', { name: 'Recent page views' });
     const [, row] = within(table).getAllByRole('row');
     for (const text of [
       '203.0.113.7',
@@ -53,6 +53,41 @@ describe('Admin page', () => {
       '1a2b3c4d',
     ]) {
       expect(within(row).getByText(text)).toBeInTheDocument();
+    }
+  });
+
+  it('shows who is online now, how visits arrived and each visit in detail', async () => {
+    mockApi({ '/api/admin/stats': { data: sampleAdminStats() }, '/api/me': { data: {} } });
+    open();
+    const online = await screen.findByRole('table', { name: 'Online now' });
+    expect(screen.getByRole('heading', { name: /Online now \(1\)/ })).toBeInTheDocument();
+    const [, now] = within(online).getAllByRole('row');
+    for (const text of [
+      '@octo',
+      '/reviews/:id',
+      'Mumbai, MH, IN',
+      '198.51.100.0',
+      'Desktop · Chrome 131 · Windows',
+      'Search · Google',
+      '1m 35s',
+      'just now',
+    ]) {
+      expect(within(now).getByText(text)).toBeInTheDocument();
+    }
+
+    const stat = (label) => screen.getByText(label).closest('div');
+    expect(within(stat('Avg. time on site')).getByText('1m 35s')).toBeInTheDocument();
+    expect(within(stat('Bounce rate')).getByText('40%')).toBeInTheDocument();
+    const campaigns = screen
+      .getByRole('heading', { name: 'Campaigns (7 days)' })
+      .closest('section');
+    expect(within(campaigns).getByText('linkedin / social / launch')).toBeInTheDocument();
+
+    const [, visit] = within(screen.getByRole('table', { name: 'Recent visits' })).getAllByRole(
+      'row',
+    );
+    for (const text of ['/ → /demo → /reviews/:id', 'linkedin / social / launch', '1920x1080']) {
+      expect(within(visit).getByText(text)).toBeInTheDocument();
     }
   });
 

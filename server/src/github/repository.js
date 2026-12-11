@@ -10,5 +10,5 @@ import { getInstallationOctokit } from './client.js';
 export async function getRepository({ installationId, owner, repo }) {
   const octokit = await getInstallationOctokit(installationId);
   const { data } = await octokit.request('GET /repos/{owner}/{repo}', { owner, repo });
-  return { id: data.id, private: Boolean(data.private) };
+  return { id: Number(data.id), private: Boolean(data.private) };
 }

@@ -6,6 +6,7 @@ import { ReviewJob } from '../../src/store/reviewJobModel.js';
 import { Usage } from '../../src/store/usageModel.js';
 import { Session } from '../../src/store/sessionModel.js';
 import { VisitLog } from '../../src/store/visitLogModel.js';
+import { VisitSession } from '../../src/store/visitSessionModel.js';
 import { Visit } from '../../src/store/visitModel.js';
 import { forgetVisitSalt } from '../../src/store/index.js';
 
@@ -28,6 +29,7 @@ export async function startTestDb() {
         Usage.deleteMany({}),
         Visit.deleteMany({}),
         VisitLog.deleteMany({}),
+        VisitSession.deleteMany({}),
         Admin.deleteMany({}),
       ]).then(() => forgetVisitSalt()),
     async stop() {

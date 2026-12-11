@@ -16,7 +16,7 @@ export function reasonCode(error) {
  * Loggable summary of a thrown error: its class and HTTP status only. Never the message or the
  * object itself, because Octokit and SDK errors can carry the request body (review text that may
  * quote code) or provider text.
- * @param {unknown} err
+ * @param {any} err anything that was thrown
  */
 export function safeError(err) {
   return {

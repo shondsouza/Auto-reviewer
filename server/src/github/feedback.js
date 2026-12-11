@@ -26,7 +26,7 @@ export async function getReviewCommentReactions({ installationId, owner, repo, p
     );
     for (const c of data) {
       out.push({
-        reviewId: c.pull_request_review_id,
+        reviewId: Number(c.pull_request_review_id),
         path: c.path,
         // The bot's comments are posted on (and stored with) lines of the reviewed commit, which
         // is the comment's original commit. `line` is moved by later pushes (and is null once

@@ -1,7 +1,12 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import { getPullRequestFiles, getPullRequestHeadSha, postReview } from '../github/index.js';
-import { filterFiles, rankComments, reviewDiff } from '../reviewer/index.js';
+import {
+  getFileContent,
+  getPullRequestFiles,
+  getPullRequestHeadSha,
+  postReview,
+} from '../github/index.js';
+import { buildContext, filterFiles, rankComments, reviewDiff } from '../reviewer/index.js';
 import {
   claimLimitNotice,
   claimReview,
@@ -64,19 +69,41 @@ async function tryPostFailureNotice(job) {
   }
 }
 
-/** Rough token cost of reviewing one file: its diff (capped like the prompt) plus the fixed prompt. */
-const estimateTokens = (file) =>
-  Math.ceil(Math.min(file.patch?.length ?? 0, env.MAX_DIFF_CHARS) / 3) + 500;
+/** Rough token cost of reviewing one file: its diff and context, plus the fixed prompt. */
+const estimateTokens = (file) => {
+  const context = (file.context ?? []).reduce((n, l) => n + l.content.length + 8, 0);
+  return Math.ceil((Math.min(file.patch?.length ?? 0, env.MAX_DIFF_CHARS) + context) / 3) + 700;
+};
+
+/**
+ * The file with the code around its changes, so the model need not guess. Best effort: without
+ * it the diff is reviewed alone. A new file is already whole in its diff.
+ * Public repositories only: owners of private ones installed the App when only the diff was sent,
+ * and sending more of their code needs their own opt-in. Unknown counts as private.
+ */
+async function withContext(job, file) {
+  if (job.repoPrivate !== false) return file;
+  if (env.MAX_CONTEXT_CHARS === 0 || file.status === 'added') return file;
+  try {
+    const text = await getFileContent({ ...job, path: file.path, ref: job.headSha });
+    if (text === null) return file;
+    return { ...file, context: buildContext(text, file, { maxChars: env.MAX_CONTEXT_CHARS }) };
+  } catch (err) {
+    logger.warn({ ...safeError(err), deliveryId: job.deliveryId }, 'could not fetch file context');
+    return file;
+  }
+}
 
 /**
  * Review one file if today's quota allows it. Quota is reserved before the LLM is called, and a
  * database problem counts as "no quota" so a broken counter can never mean unlimited use.
  */
-async function reviewWithinQuota(job, file) {
-  const review = () => reviewDiff(file, { isPrivate: job.repoPrivate !== false });
+async function reviewWithinQuota(job, changed) {
+  const review = (file) => reviewDiff(file, { isPrivate: job.repoPrivate !== false });
   // A file that only deletes lines is never sent to the LLM (reviewDiff returns at once), so
   // it must not use up the installation's daily files or the token budget.
-  if (file.addedLines.length === 0) return review();
+  if (changed.addedLines.length === 0) return review(changed);
+  const file = await withContext(job, changed);
   const failed = (error) => ({ path: file.path, comments: [], provider: null, error });
   try {
     const reservation = await reserveUsage({
@@ -98,7 +125,7 @@ async function reviewWithinQuota(job, file) {
     logger.error({ ...safeError(err), deliveryId: job.deliveryId }, 'could not check daily usage');
     return failed('usage_unavailable');
   }
-  return review();
+  return review(file);
 }
 
 /** Post the daily-limit notice, at most once per PR per day. Best effort. */

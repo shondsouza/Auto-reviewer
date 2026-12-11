@@ -3,8 +3,8 @@ export const INSTALL_URL =
   import.meta.env.VITE_INSTALL_URL ?? 'https://github.com/apps/autoreviewer-app/installations/new';
 export const SOURCE_URL = 'https://github.com/shondsouza/Auto-reviewer';
 export const REPORT_BUG_URL = `${SOURCE_URL}/issues/new/choose`;
-export const QA_REPORT_URL = `${SOURCE_URL}/blob/main/docs/QA_REPORT.md`;
-export const SITE_URL = 'https://autoreviewerapp-mu.vercel.app';
+export const QA_REPORT_URL = `${SOURCE_URL}/blob/main/docs/archive/QA_REPORT.md`;
+export const SITE_URL = 'https://autoreviewer.shondsouza.in';
 
 /**
  * The author's profiles for the footer. Placeholders until filled in: a null URL renders the

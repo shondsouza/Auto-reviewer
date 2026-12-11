@@ -1,6 +1,6 @@
 # AutoReviewer beta
 
-AutoReviewer is a GitHub App that reviews your pull requests with a free LLM and leaves inline comments on real problems (bugs, security issues, missing error handling, logic errors; never style). This is a beta: it runs on free tiers, so expect limits.
+AutoReviewer is a GitHub App that reviews your pull requests with a free LLM and leaves inline comments on real problems (bugs, security issues, missing error handling, logic errors; never style). The hosted instance is a **small free demo**: it runs on free tiers, so a team would reach its daily limits quickly. For real use, [self-host it](../README.md#self-host) with your own keys.
 
 ## Install
 
@@ -27,14 +27,14 @@ Free. There is no billing and no card.
 
 ## Privacy summary
 
-- The path and diff of each reviewed file are sent to Groq (and to Google Gemini as a fallback for public repositories only).
+- The path and diff of each reviewed file, plus some surrounding code from that file, are sent to Groq (and to Google Gemini as a fallback for public repositories only).
 - Private repositories go to Groq only by default.
 - No diffs or source files are stored. Reviews (repository, PR, file paths, findings) are kept 90 days.
 - Full details: https://autoreviewerapp-mu.vercel.app/privacy
 
 ## Opt out
 
-- Per PR: add the `skip-sentinel` label or put `[skip sentinel]` in the title.
+- Per PR: add the `skip-autoreviewer` label or put `[skip autoreviewer]` in the title (the older `skip-sentinel` forms still work).
 - Per repository: remove it in the App's installation settings.
 
 ## Uninstall
@@ -47,4 +47,4 @@ Open an issue: https://github.com/shondsouza/Auto-reviewer/issues/new/choose. Us
 
 ## GitHub App public description (paste into the App settings)
 
-> AutoReviewer reviews your pull requests with a free LLM and comments on real problems: bugs, security issues, missing error handling and logic errors. It never comments on style, never approves or blocks a PR, and only comments on lines the PR added. Free beta with daily limits. Private repositories are sent to Groq only. No code is stored; reviews are deleted after 90 days or when you uninstall. Skip a PR with the `skip-sentinel` label.
+> AutoReviewer reviews your pull requests with a free LLM and comments on real problems: bugs, security issues, missing error handling and logic errors. It never comments on style, never approves or blocks a PR, and only comments on lines the PR added. Free beta with daily limits. Private repositories are sent to Groq only. No code is stored; reviews are deleted after 90 days or when you uninstall. Skip a PR with the `skip-autoreviewer` label.

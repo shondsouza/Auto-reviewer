@@ -36,8 +36,11 @@ export async function recoverMissedDeliveries(now = new Date()) {
   try {
     // Sorted here rather than trusting the API's order: everything below relies on newest first.
     const recent = (await listRecentDeliveries())
-      .filter((d) => RECOVERABLE_EVENTS.has(d.event) && now - d.deliveredAt <= WINDOW_MS)
-      .sort((a, b) => b.deliveredAt - a.deliveredAt);
+      .filter(
+        (d) =>
+          RECOVERABLE_EVENTS.has(d.event) && now.getTime() - d.deliveredAt.getTime() <= WINDOW_MS,
+      )
+      .sort((a, b) => b.deliveredAt.getTime() - a.deliveredAt.getTime());
     // A redelivery shares its guid with the original, so judge each guid by its best attempt.
     const handled = new Set(recent.filter((d) => !isRetryable(d.statusCode)).map((d) => d.guid));
     const failed = new Map();

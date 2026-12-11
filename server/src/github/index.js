@@ -1,4 +1,5 @@
 // Public surface of the github module: the only place Octokit is used.
+export { getFileContent } from './content.js';
 export { getDeliveryPayload, listRecentDeliveries, redeliver } from './deliveries.js';
 export { getReviewCommentReactions } from './feedback.js';
 export { getPullRequestFiles } from './files.js';

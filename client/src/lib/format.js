@@ -67,3 +67,12 @@ export function describeFailure(error) {
 /** Only link out to GitHub: the URL comes from stored data, so do not trust it blindly. */
 export const isGithubUrl = (url) =>
   typeof url === 'string' && url.startsWith('https://github.com/');
+
+/** 95000 -> "1m 35s", 3700000 -> "1h 1m", under a second -> "0s". */
+export function formatTimeSpent(ms) {
+  const s = Math.floor((ms ?? 0) / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${s % 60}s`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}

@@ -1,10 +1,45 @@
 # AutoReviewer
 
-A GitHub App that reviews pull requests with an LLM, and a React dashboard that shows what it found.
+An open-source, self-hostable GitHub App that reviews pull requests with an LLM, plus a React dashboard of what it found. It is also a portfolio project: the hosted copy is a **small free demo** with daily limits.
 
-**Live site:** https://autoreviewerapp-mu.vercel.app (landing page) · [/demo](https://autoreviewerapp-mu.vercel.app/demo) (the dashboard with public demo data) · API: https://pr-sentinel-server.onrender.com/health. The backend runs on Render's free tier, so the first load after a quiet period can take about a minute.
+[![CI](https://github.com/shondsouza/Auto-reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/shondsouza/Auto-reviewer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node 22.20+](https://img.shields.io/badge/node-%E2%89%A522.20-brightgreen)
 
-When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff, so only comments on lines the PR actually added survive. Each finding carries the model's confidence (high, medium or low), and low-confidence ones are dropped (`MIN_CONFIDENCE`). The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
+![A bot comment on a pull request, pointing out an SQL injection and suggesting a parameterised query](docs/images/bot-review.png)
+
+| Good for                                            | Not for                                  |
+| --------------------------------------------------- | ---------------------------------------- |
+| Small and personal repositories                     | Replacing human review                   |
+| Catching obvious bugs and security slips            | A team's daily volume on the hosted demo |
+| Running your own reviewer on free tiers             | Style or design feedback                 |
+| Seeing how a production-style webhook service works |                                          |
+
+**[Live demo](https://autoreviewerapp-mu.vercel.app/demo)** · [Install](#install) · [Self-host](#self-host) · [Website](https://autoreviewerapp-mu.vercel.app) · [API health](https://pr-sentinel-server.onrender.com/health) (a free instance: the first load after a quiet period can take about a minute)
+
+![The dashboard with totals, charts and the review history](client/public/dashboard-preview.webp)
+
+## How good are the reviews?
+
+Measured on 42 labelled diffs, 27 with planted bugs and 15 clean. Groq `openai/gpt-oss-120b`, one run each, 2026-12-10.
+
+| Measure                                                 | Diff only (before) | With context and evidence checks |
+| ------------------------------------------------------- | ------------------ | -------------------------------- |
+| Precision (comments that point at a real, labelled bug) | 68.9%              | 81.1%                            |
+| Recall (labelled bugs found)                            | 96.9%              | 93.8%                            |
+| Clean changes that still got a comment                  | 8 of 15            | 5 of 15                          |
+
+- **Caught:** a result used without `await`, where only the surrounding file shows the function is async.
+- **False alarm:** "SQL injection" on a query whose value had been parsed to an integer a few lines above.
+- **Missed:** a `.balance` read on a lookup that can return `null`.
+
+Private repositories get diff-only reviews, so expect somewhat more noise there than the right-hand column shows.
+
+The cases are small and mostly hand-written, and model output varies between runs. Read these as a regression check, not as a general accuracy claim. Reproduce them with `npm --prefix server run eval`.
+
+## How it works
+
+When a PR is opened or updated, GitHub sends a webhook to an Express server. The server verifies the signature, answers `202` straight away, and reviews the PR in the background: it fetches the changed files, drops noise (lock files, build output, binaries, huge diffs), and sends each remaining file's diff (for public repositories, with the code around each change) to a free LLM (Groq, with Google Gemini as fallback). The answer is validated with Zod and checked against the real diff: a comment must sit on a line the PR added and quote code that is really there. Each finding carries the model's confidence (high, medium or low), and low-confidence ones are dropped (`MIN_CONFIDENCE`). The top five findings (real bugs, security issues, missing error handling, logic errors, never style) are posted as one review with inline comments and a summary. Every review is stored in MongoDB and shown in the dashboard.
 
 ```
 GitHub ──webhook──▶ Express ──202──▶ GitHub
@@ -21,7 +56,7 @@ GitHub ──webhook──▶ Express ──202──▶ GitHub
                     MongoDB ◀── REST API ◀── React dashboard
 ```
 
-Design and decisions: [docs/PLAN.md](docs/PLAN.md). What a self-review of the code found: [docs/CODE_REVIEW.md](docs/CODE_REVIEW.md). Concepts explained for learning: [docs/LEARNING.md](docs/LEARNING.md).
+Design and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). What a self-review of the code found: [docs/CODE_REVIEW.md](docs/CODE_REVIEW.md). Concepts explained for learning: [docs/LEARNING.md](docs/LEARNING.md).
 
 ## Cost: $0
 
@@ -44,12 +79,10 @@ Limits are copied from each provider's documentation and can change; re-check th
 AutoReviewer is a free beta. Install it on the repositories you want reviewed: https://github.com/apps/autoreviewer-app/installations/new. Then open a PR and see reviews at https://autoreviewerapp-mu.vercel.app/dashboard (Sign in with GitHub).
 
 - **Cost:** free. **Limits:** 10 files per day per installation plus a shared daily budget; 10 files per PR.
-- **Privacy:** diffs go to Groq (Gemini fallback for public repositories only); no code is stored; reviews are deleted after 90 days or on uninstall.
-- **Opt out:** `skip-sentinel` label or `[skip sentinel]` in the title; or remove the repository from the installation.
+- **Privacy:** diffs (and, for public repositories, some surrounding code) go to Groq (Gemini fallback for public repositories only); no code is stored; reviews are deleted after 90 days or on uninstall.
+- **Opt out:** `skip-autoreviewer` label or `[skip autoreviewer]` in the title; or remove the repository from the installation.
 - **Uninstall:** https://github.com/settings/installations deletes your stored reviews.
 - **Report a problem:** [open an issue](https://github.com/shondsouza/Auto-reviewer/issues/new/choose).
-
-More in [docs/BETA.md](docs/BETA.md).
 
 ## Run it locally
 
@@ -75,9 +108,11 @@ npm --prefix server run smoke:llm -- gemini
 
 Then install the App on a **public throwaway repo** and open a PR. The files in [demo/](demo/) have deliberate bugs for exactly this.
 
-## One-time setup
+## Self-host
 
-These steps need your accounts, so they are yours to do.
+Run your own copy to set your own limits: every cap is an environment variable (see [server/.env.example](server/.env.example)), such as `DAILY_FILES_PER_INSTALLATION`, `DAILY_GROQ_TOKENS` and `MAX_FILES_PER_PR`. `GROQ_BASE_URL` and `GROQ_MODEL` point the primary provider at another OpenAI-compatible API, as long as it supports JSON-schema output.
+
+First the accounts and keys, then [Deploy](#deploy).
 
 1. **MongoDB Atlas**: create a free M0 cluster, a database user, and allow network access for Render. Render's free tier has no fixed IP, but it publishes its outbound ranges (service page → Connect → Outbound); add those ranges to the Atlas IP Access List, which is safer than `0.0.0.0/0` (and Atlas may reject `0.0.0.0/0` anyway). Copy the connection string into `MONGODB_URI`.
 2. **Groq**: create an API key at console.groq.com/keys → `GROQ_API_KEY`.
@@ -111,17 +146,18 @@ Render stops an idle free service after 15 minutes, and waking takes longer than
 
 Optional: point a free uptime pinger at `/health` every 10 minutes to keep the service awake.
 
-## Measuring review accuracy
+## Running the eval
 
-`server/eval/` holds labelled diffs, some with a planted bug and some clean. This runs them through the real review pipeline and reports precision, recall, how often a clean change is flagged, and precision by confidence level:
+`server/eval/` holds the labelled diffs. This runs them through the real review pipeline and reports precision, recall, clean changes flagged and precision by confidence level:
 
 ```bash
 npm --prefix server run eval                          # Groq
-npm --prefix server run eval -- --provider gemini
+npm --prefix server run eval -- --runs 3              # mean and range over three runs
+npm --prefix server run eval -- --no-context          # without the surrounding code
 npm --prefix server run eval -- --only sql-injection,off-by-one
 ```
 
-It uses your real keys, so it spends the same free-tier quota as the deployed bot. Results are saved in `server/eval/results/` (git-ignored) to compare runs. The set is small and hand-written: use it to spot regressions, not as a general accuracy figure.
+It uses your real keys: one run spends a large part of Groq's free daily quota, which a deployed bot in the same Groq organisation shares (limits are per organisation, so a second key does not help). Results are saved in `server/eval/results/` (git-ignored).
 
 ## Website and dashboard
 
@@ -149,7 +185,7 @@ Landing page notes:
 
 The dashboard has a plain-English `/privacy` page. In short:
 
-- **Sent to the AI:** the path and diff of each reviewed file go to Groq, with Google Gemini as the fallback. **Private repositories go to Groq only**: if Groq fails, the file is reported as not reviewed. Set `ALLOW_GEMINI_FOR_PRIVATE_REPOS=true` to let private code fall back to Gemini (its free tier may use prompts to improve Google's products; check its terms first).
+- **Sent to the AI:** the path and diff of each reviewed file, go to Groq. For **public repositories only**, surrounding code from that file is sent too (up to `MAX_CONTEXT_CHARS`, `0` turns it off). They go to Groq, with Google Gemini as the fallback. **Private repositories go to Groq only**: if Groq fails, the file is reported as not reviewed. Set `ALLOW_GEMINI_FOR_PRIVATE_REPOS=true` to let private code fall back to Gemini (its free tier may use prompts to improve Google's products; check its terms first).
 - **Stored:** no diffs or source files. Per review: repository, PR number, title, link, author login, commit SHA, file paths, and the findings. Finding text is written by the model and can quote short pieces of the code. Logs never contain diff content.
 - **Retention:** each review gets an `expiresAt` date (`REVIEW_RETENTION_DAYS`, default 90) and MongoDB deletes it with a TTL index. Reviews saved before this existed are given one at start-up.
 - **Delete:** uninstalling the App (`installation.deleted`) deletes every review of that installation; removing a repository (`installation_repositories.removed`) deletes that repository's reviews. A review still running when this happens is not written back, and a queued job is skipped.
@@ -168,7 +204,7 @@ Set the target with a repository variable: Settings, Secrets and variables, Acti
 ## Limits and opt-outs
 
 - **Daily caps (UTC):** `DAILY_FILES_PER_INSTALLATION` (default 10 files) and a global `DAILY_GROQ_TOKENS` budget (default 180,000 estimated tokens, under Groq's 200,000/day). Counters live in MongoDB and are checked before each file is sent to an LLM, so a PR can be partly reviewed. When a cap stops a review the bot posts one short notice per PR per day.
-- **Skip a PR:** add the `skip-sentinel` label or put `[skip sentinel]` in the title. Draft PRs and PRs opened by bots are skipped too; a draft is reviewed when marked ready for review.
+- **Skip a PR:** add the `skip-autoreviewer` label or put `[skip autoreviewer]` in the title (the older `skip-sentinel` forms still work). Draft PRs and PRs opened by bots are skipped too; a draft is reviewed when marked ready for review.
 - **Kill switch:** set `REVIEWS_PAUSED=true` on Render. Webhooks are answered `200 ignored` and nothing is reviewed; those deliveries count as delivered, so they are not replayed afterwards.
 
 ## Feedback and admin view
@@ -198,11 +234,15 @@ The full list, with reasons, is in section 4 of [docs/CODE_REVIEW.md](docs/CODE_
 ## Project layout
 
 ```
-server/   Express API, webhook handler, review pipeline (see docs/PLAN.md section 2)
+server/   Express API, webhook handler, review pipeline (see docs/ARCHITECTURE.md); eval/ holds the quality cases
 client/   React dashboard
 demo/     sample buggy files for demo PRs
-docs/     PLAN.md, CODE_REVIEW.md, LEARNING.md
+docs/     ARCHITECTURE.md, CODE_REVIEW.md, LEARNING.md (archive/ has old working notes)
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 

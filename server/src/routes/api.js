@@ -5,7 +5,7 @@ import { SEVERITIES } from '../config/constants.js';
 import { authEnabled as envAuthEnabled, env } from '../config/env.js';
 import { getAdminStats, isAdmin } from '../services/admin.js';
 import { getReview, getStats, listReviews } from '../services/dashboard.js';
-import { trackVisit } from '../services/visits.js';
+import { pingVisit, trackVisit } from '../services/visits.js';
 import { errorBody, validateBody, validateParams, validateQuery } from './middleware.js';
 
 // "?repo=" (empty) means "no filter", not "an empty repo name".
@@ -22,6 +22,9 @@ const listQuery = z.object({
 // failing the whole visit.
 const detail = (schema) => schema.optional().catch(undefined);
 
+const visitId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+const utmTag = detail(z.string().trim().min(1).max(100));
+
 const visitBody = z.object({
   path: z.string().startsWith('/').max(200),
   referrer: detail(z.string().max(2000)),
@@ -35,6 +38,27 @@ const visitBody = z.object({
   ),
   screen: detail(z.string().regex(/^\d{2,5}x\d{2,5}$/)),
   language: detail(z.string().regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/)),
+  // The random id this browser tab keeps for one visit, and campaign tags from the first URL.
+  visit: detail(visitId),
+  utm: detail(
+    z.object({
+      source: utmTag,
+      medium: utmTag,
+      campaign: utmTag,
+      term: utmTag,
+      content: utmTag,
+    }),
+  ),
+});
+
+// The browser checking in while the tab is visible: total visible time so far, in ms.
+const pingBody = z.object({
+  visit: visitId,
+  activeMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60 * 60 * 1000),
 });
 
 const idParams = z.object({
@@ -103,8 +127,9 @@ export function createApiRouter({ authEnabled = envAuthEnabled } = {}) {
 
   // One page view, sent by the site itself. Only JSON bodies are read, so another site cannot
   // post here from a browser without a CORS preflight, which it fails. Admins are not counted.
-  // Logged per view: time, address, location, browser, OS, device, screen size, timezone,
-  // language and the GitHub login when signed in.
+  // Logged per view: time, masked address, location, browser, OS, device, screen size,
+  // timezone, language and the GitHub login when signed in. Nothing but the count when the
+  // browser sends Global Privacy Control or Do Not Track.
   router.post(
     '/visit',
     express.json({ limit: '4kb' }),
@@ -118,6 +143,18 @@ export function createApiRouter({ authEnabled = envAuthEnabled } = {}) {
           headers: req.headers,
           login: res.locals.access.user?.login ?? null,
         });
+      }
+      res.status(204).end();
+    },
+  );
+
+  router.post(
+    '/visit/ping',
+    express.json({ limit: '1kb' }),
+    validateBody(pingBody),
+    async (req, res) => {
+      if (!isAdmin(res.locals.access.user)) {
+        await pingVisit({ ...res.locals.body, userAgent: req.get('user-agent') });
       }
       res.status(204).end();
     },

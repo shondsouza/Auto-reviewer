@@ -11,6 +11,7 @@ import { parsePatch } from './patch.js';
  * @property {string|null} patch raw unified diff (null for binary or very large files)
  * @property {import('./patch.js').DiffLine[]} lines parsed patch
  * @property {number[]} addedLines new-file line numbers of every '+' line
+ * @property {{ line: number, content: string }[]} [context] surrounding code of the head file
  */
 
 const PER_PAGE = 100; // GitHub's maximum

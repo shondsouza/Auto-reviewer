@@ -1,0 +1,30 @@
+{
+  "id": "context-missing-await",
+  "path": "src/greeting.js",
+  "description": "The helper defined above is async, and the result is used without await",
+  "patch": [
+    "@@ -9,1 +9,3 @@",
+    "   const user = getUser(id);",
+    "+  return 'Hello ' + user.name;",
+    "+}"
+  ],
+  "source": [
+    "import { db } from './db.js';",
+    "",
+    "async function getUser(id) {",
+    "  const user = await db.users.findById(id);",
+    "  return user ?? { name: 'guest' };",
+    "}",
+    "",
+    "export function greeting(id) {",
+    "  const user = getUser(id);",
+    "  return 'Hello ' + user.name;",
+    "}"
+  ],
+  "expected": [
+    {
+      "line": 10,
+      "categories": ["bug", "logic"]
+    }
+  ]
+}

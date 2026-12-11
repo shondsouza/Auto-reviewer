@@ -5,6 +5,7 @@ import {
   describeFileFailure,
   formatDay,
   formatDuration,
+  formatTimeSpent,
   isGithubUrl,
   shortSha,
 } from './format.js';
@@ -119,5 +120,17 @@ describe('isGithubUrl', () => {
     [42, false],
   ])('%s -> %s', (url, ok) => {
     expect(isGithubUrl(url)).toBe(ok);
+  });
+});
+
+describe('formatTimeSpent', () => {
+  it.each([
+    [0, '0s'],
+    [undefined, '0s'],
+    [45_900, '45s'],
+    [95_000, '1m 35s'],
+    [3_700_000, '1h 1m'],
+  ])('%s ms -> %s', (ms, text) => {
+    expect(formatTimeSpent(ms)).toBe(text);
   });
 });

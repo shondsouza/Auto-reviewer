@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 /** Dashboard under test. Set E2E_BASE_URL to point at another deployment. */
 export const BASE_URL = (
-  process.env.E2E_BASE_URL ?? 'https://autoreviewerapp-mu.vercel.app'
+  process.env.E2E_BASE_URL ?? 'https://autoreviewer.shondsouza.in'
 ).replace(/\/$/, '');
 /** Browser binary: Brave by default (override with E2E_BROWSER). */
 export const BROWSER = process.env.E2E_BROWSER ?? '/usr/bin/brave-browser-stable';

@@ -1,0 +1,50 @@
+name: Review quality eval
+
+# Measures the reviewer on the labelled cases once a week, using the EVAL_GROQ_API_KEY secret
+# (skipped without it). Groq's limits are per organisation: a key from the deployed bot's
+# organisation spends its daily quota, which is why this runs once, early on a Sunday (UTC).
+on:
+  schedule:
+    - cron: '23 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    name: Eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GROQ_API_KEY: ${{ secrets.EVAL_GROQ_API_KEY }}
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Run the eval
+        if: env.GROQ_API_KEY != ''
+        # The config check wants every variable; only the Groq key is used here.
+        env:
+          NODE_ENV: test
+          GROQ_MODEL: openai/gpt-oss-120b
+          GEMINI_API_KEY: unused
+          GEMINI_MODEL: unused
+          GITHUB_APP_ID: '1'
+          GITHUB_PRIVATE_KEY: unused
+          GITHUB_WEBHOOK_SECRET: unused-unused-unused
+          MONGODB_URI: mongodb://127.0.0.1/unused
+          CLIENT_ORIGIN: http://localhost
+        run: node eval/run.js
+      - uses: actions/upload-artifact@v4
+        if: env.GROQ_API_KEY != ''
+        with:
+          name: eval-results
+          path: server/eval/results/

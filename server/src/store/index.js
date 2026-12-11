@@ -18,9 +18,14 @@ export { claimLimitNotice, getDayUsage, reserveUsage, utcDay } from './usageRepo
 export { connectDb, disconnectDb, isDbConnected } from './connection.js';
 export {
   forgetVisitSalt,
+  getSessionStats,
   getVisitSalt,
   getVisitStats,
+  listOnlineSessions,
+  listRecentSessions,
   listRecentVisits,
+  recordSessionPing,
+  recordSessionView,
   recordVisit,
 } from './visitRepository.js';
 export {
@@ -28,6 +33,8 @@ export {
   recordInstallation,
   recordInstallationRemoved,
 } from './installationRepository.js';
+/** @typedef {import('./reviewRepository.js').AccessScope} AccessScope */
+
 export {
   deleteReviewJob,
   deleteReviewJobsByInstallation,

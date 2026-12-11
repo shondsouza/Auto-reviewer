@@ -63,7 +63,8 @@ export function parseEvent(eventName, deliveryId, payload) {
   if (eventName !== 'pull_request') return { ignored: 'unsupported_event' };
   // Read the action before full validation so unrelated actions (labeled, closed, ...)
   // are ignored even if their payload shape differs.
-  const action = payload && typeof payload === 'object' ? payload.action : undefined;
+  const action =
+    payload && typeof payload === 'object' ? /** @type {any} */ (payload).action : undefined;
   if (action === 'closed') {
     const p = closedPayload.parse(payload);
     return {
@@ -100,6 +101,7 @@ export function parseEvent(eventName, deliveryId, payload) {
   };
 }
 
+/** @type {(payload: unknown) => any} */
 function parseInstallation(payload) {
   const p = installationPayload.parse(payload);
   const installationId = p.installation.id;
@@ -111,6 +113,7 @@ function parseInstallation(payload) {
   return { ignored: 'unsupported_action' };
 }
 
+/** @type {(payload: unknown) => any} */
 function parseInstallationRepos(payload) {
   const p = installationReposPayload.parse(payload);
   const installationId = p.installation.id;
@@ -125,14 +128,16 @@ function parseInstallationRepos(payload) {
   return { ignored: 'unsupported_action' };
 }
 
-export const SKIP_LABEL = 'skip-sentinel';
-export const SKIP_TITLE_TAG = '[skip sentinel]';
+// The first of each is the documented one; the old project name still works.
+export const SKIP_LABELS = ['skip-autoreviewer', 'skip-sentinel'];
+export const SKIP_TITLE_TAGS = ['[skip autoreviewer]', '[skip sentinel]'];
 
 /** Why this PR should not be reviewed, decided from the webhook payload alone (no API call). */
 function optOutReason(pr) {
   if (pr.draft) return 'draft';
   if (pr.user.type === 'Bot' || pr.user.login.endsWith('[bot]')) return 'bot_author';
-  if (pr.labels.some((l) => l.name.toLowerCase() === SKIP_LABEL)) return 'skip_label';
-  if (pr.title.toLowerCase().includes(SKIP_TITLE_TAG)) return 'skip_title';
+  if (pr.labels.some((l) => SKIP_LABELS.includes(l.name.toLowerCase()))) return 'skip_label';
+  const title = pr.title.toLowerCase();
+  if (SKIP_TITLE_TAGS.some((tag) => title.includes(tag))) return 'skip_title';
   return null;
 }

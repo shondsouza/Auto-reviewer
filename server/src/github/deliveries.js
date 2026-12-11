@@ -16,7 +16,7 @@ import { getAppOctokit } from './client.js';
 export async function listRecentDeliveries() {
   const { data } = await getAppOctokit().request('GET /app/hook/deliveries', { per_page: 100 });
   return data.map((d) => ({
-    id: d.id,
+    id: Number(d.id),
     guid: d.guid,
     event: d.event,
     statusCode: typeof d.status_code === 'number' ? d.status_code : null,

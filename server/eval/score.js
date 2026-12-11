@@ -34,6 +34,45 @@ export function matchFindings(findings, expected, tolerance = LINE_TOLERANCE) {
 const ratio = (part, whole) => (whole === 0 ? null : part / whole);
 
 /**
+ * Discarded findings that pointed at a labelled bug no kept finding covered: what the filters
+ * cost in recall.
+ * @param {{ id: string, expected: object[], findings: object[], rejected?: object[] }[]} results
+ */
+export function lostBugs(results) {
+  return results.flatMap((r) => {
+    const found = new Set(matchFindings(r.findings, r.expected).map((m) => m.expected));
+    const open = r.expected.filter((e) => !found.has(e));
+    return matchFindings(r.rejected ?? [], open)
+      .filter((m) => m.expected)
+      .map(({ finding }) => ({ id: r.id, ...finding }));
+  });
+}
+
+const HEADLINE = [
+  'precision',
+  'recall',
+  'cleanFalsePositiveRate',
+  'categoryAccuracy',
+  'findingsPerCase',
+];
+
+/**
+ * Mean, lowest and highest of each headline number over several runs. Model output varies
+ * between runs, so one run alone can mislead.
+ * @param {object[]} scores results of scoreResults, one per run
+ */
+export function summariseRuns(scores) {
+  return Object.fromEntries(
+    HEADLINE.map((key) => {
+      const values = scores.map((s) => s[key]).filter((v) => v !== null);
+      if (values.length === 0) return [key, null];
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      return [key, { mean, min: Math.min(...values), max: Math.max(...values) }];
+    }),
+  );
+}
+
+/**
  * @param {{ id: string, expected: object[], findings: object[], error?: string|null }[]} results
  *   Cases with an `error` were never reviewed: they are listed, not scored.
  */

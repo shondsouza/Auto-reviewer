@@ -85,7 +85,7 @@ export async function postReview({
       body,
       ...(inlineComments.length > 0 && { comments: inlineComments }),
     });
-    return { reviewId: data.id, htmlUrl: data.html_url, inline: comments.length > 0 };
+    return { reviewId: Number(data.id), htmlUrl: data.html_url, inline: comments.length > 0 };
   } catch (err) {
     if (err.status !== 422 || comments.length === 0) throw err;
     logger.warn(
@@ -93,6 +93,6 @@ export async function postReview({
       'GitHub rejected inline comments (422); posting summary only',
     );
     const { data } = await send({ body: `${body}\n\n${formatFindingsList(comments)}` });
-    return { reviewId: data.id, htmlUrl: data.html_url, inline: false };
+    return { reviewId: Number(data.id), htmlUrl: data.html_url, inline: false };
   }
 }

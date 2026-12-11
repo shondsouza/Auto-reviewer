@@ -1,0 +1,24 @@
+{
+  "id": "context-clean-checked-above",
+  "path": "src/contact.js",
+  "description": "The null check is several lines above the changed line",
+  "patch": [
+    "@@ -8,1 +8,3 @@",
+    "   const address = user.email.toLowerCase();",
+    "+  return label + ' <' + address + '>';",
+    "+}"
+  ],
+  "source": [
+    "export function contactLine(user) {",
+    "  if (!user || !user.email) {",
+    "    return null;",
+    "  }",
+    "",
+    "  const label = user.name || 'Unknown';",
+    "",
+    "  const address = user.email.toLowerCase();",
+    "  return label + ' <' + address + '>';",
+    "}"
+  ],
+  "expected": []
+}

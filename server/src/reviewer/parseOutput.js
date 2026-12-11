@@ -1,10 +1,12 @@
 import { llmOutputSchema } from './prompt.js';
 
+/** @typedef {import('zod').infer<typeof llmOutputSchema>['comments']} RawComments */
+
 /**
  * Parse and validate raw model text. Tolerates a Markdown code fence around the JSON,
  * which models add even when told not to.
  * @param {string} raw
- * @returns {{ ok: true, comments: z.infer<typeof llmOutputSchema>['comments'] } | { ok: false, problem: string }}
+ * @returns {{ ok: boolean, comments?: RawComments, problem?: string }}
  */
 export function parseLlmOutput(raw) {
   const text = raw

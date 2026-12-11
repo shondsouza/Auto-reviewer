@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sendVisit } from './api/visits.js';
 import App from './App.jsx';
 import { mockApi, samplePage, sampleStats } from './test/mockApi.js';
@@ -173,6 +173,63 @@ describe('visit beacon', () => {
     sendVisit('/demo');
     sendVisit('/demo');
     expect(visits(fetchMock).map((v) => v.body.path)).toEqual(['/demo']);
+  });
+
+  const pings = (fetchMock) =>
+    fetchMock.mock.calls
+      .filter(([u]) => new URL(String(u)).pathname === '/api/visit/ping')
+      .map(([, init]) => JSON.parse(init.body));
+
+  it('sends the same visit id with every page of a tab, and campaign tags on the entry', () => {
+    window.history.replaceState(null, '', '/?utm_source=linkedin&utm_campaign=launch&x=1');
+    const fetchMock = mockApi({});
+    sendVisit('/');
+    sendVisit('/demo');
+    window.history.replaceState(null, '', '/');
+    const [first, second] = visits(fetchMock).map((v) => v.body);
+    expect(first.visit).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+    expect(second.visit).toBe(first.visit);
+    expect(first.utm).toEqual({ source: 'linkedin', campaign: 'launch' });
+    expect(second.utm).toBeUndefined();
+  });
+
+  describe('check-ins', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('checks in every minute while visible, with the visible time so far', () => {
+      vi.useFakeTimers();
+      const fetchMock = mockApi({});
+      sendVisit('/demo');
+      expect(pings(fetchMock)).toHaveLength(0);
+      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(60_000);
+      const [a, b] = pings(fetchMock);
+      expect(a).toEqual({ visit: visits(fetchMock)[0].body.visit, activeMs: 60_000 });
+      expect(b.activeMs).toBe(120_000);
+    });
+
+    it('stops the clock while the tab is hidden and reports when it hides', () => {
+      vi.useFakeTimers();
+      const fetchMock = mockApi({});
+      let state = 'visible';
+      vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);
+      sendVisit('/demo');
+      vi.advanceTimersByTime(10_000);
+      state = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(pings(fetchMock).at(-1).activeMs).toBe(10_000);
+
+      vi.advanceTimersByTime(120_000); // hidden: no check-ins, no time added
+      expect(pings(fetchMock)).toHaveLength(1);
+
+      state = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.advanceTimersByTime(30_000);
+      window.dispatchEvent(new Event('pagehide')); // tab closed: 10 s + 30 s visible
+      expect(pings(fetchMock).at(-1).activeMs).toBe(40_000);
+    });
   });
 
   it('never breaks the page when the request fails', async () => {

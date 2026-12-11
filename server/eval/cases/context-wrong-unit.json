@@ -1,0 +1,28 @@
+{
+  "id": "context-wrong-unit",
+  "path": "src/fees.js",
+  "description": "The helper above takes a fraction, and it is called with a percentage",
+  "patch": [
+    "@@ -7,2 +7,3 @@",
+    "   const subtotal = cart.items.reduce((sum, i) => sum + i.price, 0);",
+    "+  return addFee(subtotal, 5);",
+    " }"
+  ],
+  "source": [
+    "// rate is a fraction: 0.05 means 5%",
+    "function addFee(total, rate) {",
+    "  return total + total * rate;",
+    "}",
+    "",
+    "export function checkoutTotal(cart) {",
+    "  const subtotal = cart.items.reduce((sum, i) => sum + i.price, 0);",
+    "  return addFee(subtotal, 5);",
+    "}"
+  ],
+  "expected": [
+    {
+      "line": 8,
+      "categories": ["logic", "bug"]
+    }
+  ]
+}

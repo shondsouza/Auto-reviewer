@@ -93,3 +93,86 @@ describe('normalizeComments', () => {
     expect(comments.map((c) => c.message)).toEqual(['b', 'c']);
   });
 });
+
+describe('evidence and hedging', () => {
+  const addedCode = new Map([[4, '  const user = users.find(match);']]);
+  const raw = (over) => ({
+    line: 4,
+    severity: 'warning',
+    category: 'bug',
+    confidence: 'high',
+    message: 'The result is used without a check.',
+    evidence: 'users.find(match)',
+    suggestion: '',
+    ...over,
+  });
+  const run = (over, options) =>
+    normalizeComments([raw(over)], {
+      path: 'a.js',
+      addedLines: [4],
+      limit: 3,
+      addedCode,
+      ...options,
+    });
+
+  it('keeps a finding that quotes the added code, even with the prompt prefix or new spacing', () => {
+    expect(run({}).comments).toHaveLength(1);
+    expect(run({ evidence: '4 | +const user=users.find(match);' }).comments).toHaveLength(1);
+  });
+
+  it('drops a finding about code that is not there, or with no real quote', () => {
+    expect(run({ evidence: 'await db.save()' }).comments).toEqual([]);
+    expect(run({ evidence: '' }).comments).toEqual([]);
+    expect(run({ evidence: ';' }).comments).toEqual([]);
+  });
+
+  it('never stores the quoted code with the comment', () => {
+    expect(run({}).comments[0]).not.toHaveProperty('evidence');
+  });
+
+  it('caps a hedged finding at medium confidence, so a stricter filter drops it', () => {
+    const hedged = { message: 'If users is undefined this will throw.' };
+    expect(run(hedged).comments[0].confidence).toBe('medium');
+    expect(run(hedged, { minConfidence: 'high' })).toMatchObject({ comments: [], unsure: 1 });
+  });
+});
+
+describe('rejected findings', () => {
+  it('says why each discarded finding was discarded', () => {
+    const raw = (line, over) => ({
+      line,
+      severity: 'info',
+      category: 'bug',
+      confidence: 'high',
+      message: `finding ${line}`,
+      evidence: 'const a',
+      suggestion: '',
+      ...over,
+    });
+    const { rejected } = normalizeComments(
+      [
+        raw(1),
+        raw(2, { severity: 'critical' }),
+        raw(9),
+        raw(1, { message: 'other', evidence: 'nowhere' }),
+        raw(2, { message: 'guess', confidence: 'low' }),
+      ],
+      {
+        path: 'a.js',
+        addedLines: [1, 2],
+        limit: 1,
+        minConfidence: 'medium',
+        addedCode: new Map([
+          [1, 'const a = 1;'],
+          [2, 'const b = 2;'],
+        ]),
+      },
+    );
+    expect(rejected.map((r) => r.reason)).toEqual([
+      'not_an_added_line',
+      'evidence_not_found',
+      'low_confidence',
+      'over_the_limit',
+    ]);
+  });
+});

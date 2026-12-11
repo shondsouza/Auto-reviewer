@@ -142,8 +142,8 @@ export function FlowVisual() {
       </ol>
       <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-4 text-xs">
         {[
-          'skip-sentinel label',
-          '[skip sentinel] in title',
+          'skip-autoreviewer label',
+          '[skip autoreviewer] in title',
           'Drafts skipped',
           'Bot PRs skipped',
         ].map((t) => (

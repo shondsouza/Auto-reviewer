@@ -83,7 +83,9 @@ export async function loadSession(rawId) {
  * @returns {Promise<{ repoIds: number[], truncated: boolean, degraded: boolean, revoked: boolean }>}
  */
 export async function resolveRepoAccess(session, now = new Date()) {
-  const fresh = session.accessFetchedAt && now - new Date(session.accessFetchedAt) < ACCESS_TTL_MS;
+  const fresh =
+    session.accessFetchedAt &&
+    now.getTime() - new Date(session.accessFetchedAt).getTime() < ACCESS_TTL_MS;
   if (fresh) {
     return {
       repoIds: session.repoIds,

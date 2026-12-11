@@ -89,7 +89,7 @@ export const FAQ = [
   },
   {
     q: 'What code is sent to the LLM?',
-    a: 'Only the path and diff of each reviewed file, one file per request. Diffs go to Groq; Google Gemini is the fallback for public repositories only. Private repositories go to Groq only.',
+    a: 'The path and diff of each reviewed file, one file per request; public repositories also send some surrounding code from that file. It goes to Groq; Google Gemini is the fallback for public repositories only. Private repositories go to Groq only.',
   },
   {
     q: 'Do you store my code?',
@@ -101,7 +101,7 @@ export const FAQ = [
   },
   {
     q: 'How do I stop it reviewing a PR?',
-    a: 'Add the skip-sentinel label, or put [skip sentinel] in the PR title. Draft PRs and PRs opened by bots are skipped automatically; a draft is reviewed when it is marked ready.',
+    a: 'Add the skip-autoreviewer label, or put [skip autoreviewer] in the PR title. Draft PRs and PRs opened by bots are skipped automatically; a draft is reviewed when it is marked ready.',
   },
   {
     q: 'How do I uninstall and delete my data?',
@@ -109,6 +109,6 @@ export const FAQ = [
   },
   {
     q: 'What are the limits?',
-    a: '10 files per day per installation, plus a shared daily budget across all users; at most 10 files per PR and 5 comments per review. When a limit is hit the bot posts one short notice and resumes at 00:00 UTC.',
+    a: '10 files per day per installation, plus a shared daily budget across all users; at most 10 files per PR and 5 comments per review. When a limit is hit the bot posts one short notice and resumes at 00:00 UTC. This hosted copy is a small demo: to review more, self-host it with your own keys.',
   },
 ];

@@ -1,0 +1,32 @@
+{
+  "id": "context-clean-wrapped-route",
+  "path": "src/routes/report.js",
+  "description": "No try/catch, but the wrapper above forwards every rejection",
+  "patch": [
+    "@@ -10,2 +10,5 @@",
+    "     wrap(async (req, res) => {",
+    "+      const report = await Report.latest();",
+    "+      if (!report) return res.sendStatus(404);",
+    "+      res.json(report);",
+    "     }),"
+  ],
+  "source": [
+    "import { Report } from '../models/report.js';",
+    "",
+    "const wrap = (handler) => (req, res, next) => {",
+    "  Promise.resolve(handler(req, res)).catch(next);",
+    "};",
+    "",
+    "export function register(router) {",
+    "  router.get(",
+    "    '/report',",
+    "    wrap(async (req, res) => {",
+    "      const report = await Report.latest();",
+    "      if (!report) return res.sendStatus(404);",
+    "      res.json(report);",
+    "    }),",
+    "  );",
+    "}"
+  ],
+  "expected": []
+}

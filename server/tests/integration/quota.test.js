@@ -180,7 +180,7 @@ describe('opt-outs and kill switch (webhook)', () => {
     await ignored(withPr({ user: { login: 'dependabot[bot]', type: 'Bot' } }), 'bot_author');
     await ignored(withPr({ user: { login: 'renovate[bot]' } }), 'bot_author');
   });
-  it('ignores the skip-sentinel label (any case)', () =>
+  it('ignores the old skip-sentinel label (any case)', () =>
     ignored(withPr({ labels: [{ name: 'Skip-Sentinel' }] }), 'skip_label'));
   it('ignores [skip sentinel] in the title (any case)', () =>
     ignored(withPr({ title: 'WIP [Skip Sentinel] thing' }), 'skip_title'));
@@ -235,7 +235,7 @@ describe('daily limit inside the pipeline', () => {
     });
     const posted = { bodies: [] };
     nock(API)
-      .post(REVIEW_PATH, (body) => (posted.bodies.push(body), true))
+      .post(REVIEW_PATH, (body) => (body && posted.bodies.push(body), true))
       .times(2) // the review, then the limit notice
       .reply(200, { id: 2, html_url: 'https://x' });
 
