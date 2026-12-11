@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { getVisitSalt, recordVisit } from '../store/index.js';
+import { getVisitSalt, recordSessionPing, recordSessionView, recordVisit } from '../store/index.js';
+import { classifySource } from './visitSource.js';
 
 // Automated clients: search engines, link previews, uptime checks and headless test browsers.
 const BOT_UA =
@@ -112,12 +113,39 @@ export function locationOf(headers) {
 }
 
 /**
+ * The visitor's network, not their address: the last part of an IPv4 address is zeroed
+ * (203.0.113.7 -> 203.0.113.0) and an IPv6 address keeps only its first 48 bits
+ * (2001:db8:85a3:8d3:: -> 2001:db8:85a3::). Enough to tell networks and abuse apart, not to
+ * single out a household. Null for anything that is not an address.
+ * @param {string | null | undefined} ip
+ */
+export function maskIp(ip) {
+  if (typeof ip !== 'string' || !ip) return null;
+  const v4 = ip.replace(/^::ffff:/i, '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v4)) return v4.replace(/\.\d{1,3}$/, '.0');
+  if (!ip.includes(':') || !/^[0-9a-f:]+$/i.test(ip)) return null;
+  const [head] = ip.split('::');
+  const groups = head ? head.split(':') : [];
+  const kept = [...groups, '0', '0', '0'].slice(0, 3).map((g) => g.replace(/^0+(?=.)/, ''));
+  while (kept.length && kept[kept.length - 1] === '0') kept.pop(); // 2001:db8:0:: -> 2001:db8::
+  return `${kept.join(':')}::`;
+}
+
+/**
+ * True when the browser asks not to be tracked: Global Privacy Control (`Sec-GPC: 1`) or
+ * Do Not Track (`DNT: 1`).
+ * @param {Record<string, string | string[] | undefined>} headers
+ */
+export const optedOut = (headers = {}) => headers['sec-gpc'] === '1' || headers.dnt === '1';
+
+/**
  * Count one page view and log it. Unique visitors per day are told apart by a hash of their
- * address and browser with a salt that changes daily.
+ * full address and browser with a salt that changes daily; only the masked address is logged.
  * @param {{ path: string, referrer?: string, entry?: boolean, ip: string, userAgent?: string,
  *   headers?: object, timezone?: string, screen?: string, language?: string,
- *   login?: string | null, now?: Date }} visit `entry` is true for the first page of a visit,
- *   the only one whose referrer counts.
+ *   login?: string | null, visit?: string, utm?: object, now?: Date }} visit `entry` is true for
+ *   the first page of a visit, the only one whose referrer and campaign tags count. `visit` is
+ *   the id the browser keeps for this visit; with it the view is also added to that visit.
  * @returns {Promise<boolean>} false when the visit was not counted (a bot)
  */
 export async function trackVisit({
@@ -131,28 +159,58 @@ export async function trackVisit({
   screen = null,
   language = null,
   login = null,
+  visit,
+  utm,
   now = new Date(),
 }) {
   if (isBot(userAgent)) return false;
+  // A visitor who asked not to be tracked is still counted (anonymous totals), but nothing
+  // about them is logged: no address, place, device, timezone, language or login.
+  const anonymous = optedOut(headers);
   const salt = await getVisitSalt(now);
   const visitorHash = createHash('sha256')
     .update(`${salt}|${ip}|${userAgent}`)
     .digest('hex')
     .slice(0, 32);
-  await recordVisit({
-    path: normalizePath(path),
-    referrerHost: entry ? referrerHost(referrer) : null,
-    visitorHash,
-    details: {
-      ip: ip ?? null,
-      ...locationOf(headers),
-      ...parseUserAgent(userAgent),
-      timezone,
-      screen,
-      language,
-      login,
-    },
-    now,
-  });
+  const route = normalizePath(path);
+  const fromHost = entry ? referrerHost(referrer) : null;
+  const details = anonymous
+    ? {}
+    : {
+        ip: maskIp(ip),
+        ...locationOf(headers),
+        ...parseUserAgent(userAgent),
+        timezone,
+        screen,
+        language,
+        login,
+      };
+  await recordVisit({ path: route, referrerHost: fromHost, visitorHash, details, now });
+  if (visit && !anonymous) {
+    const given = Object.entries((entry && utm) || {}).filter(([, v]) => typeof v === 'string');
+    const tags = given.length ? Object.fromEntries(given) : null;
+    await recordSessionView({
+      id: visit,
+      path: route,
+      first: {
+        ...details,
+        visitorId: visitorHash.slice(0, 8),
+        referrerHost: fromHost === '(direct)' ? null : fromHost,
+        utm: tags,
+        ...classifySource({ referrerHost: fromHost, utm: tags }),
+      },
+      now,
+    });
+  }
   return true;
+}
+
+/**
+ * The browser checking in while its tab is visible, so the visit shows as online and its time
+ * on the site grows. Ignored for bots; a visitor who opted out has no visit to update.
+ * @param {{ visit: string, activeMs: number, userAgent?: string, now?: Date }} ping
+ */
+export async function pingVisit({ visit, activeMs, userAgent, now = new Date() }) {
+  if (isBot(userAgent)) return false;
+  return recordSessionPing({ id: visit, activeMs, now });
 }

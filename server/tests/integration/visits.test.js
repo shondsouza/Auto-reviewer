@@ -5,6 +5,7 @@ import { getAdminStats } from '../../src/services/admin.js';
 import { addAdmin } from '../../src/store/index.js';
 import { VisitLog } from '../../src/store/visitLogModel.js';
 import { Visit } from '../../src/store/visitModel.js';
+import { VisitSession } from '../../src/store/visitSessionModel.js';
 import { loginAs } from '../helpers/auth.js';
 import { startTestDb } from '../helpers/mongo.js';
 
@@ -58,7 +59,8 @@ describe('POST /api/visit', () => {
     expect(row).toMatchObject({
       path: '/demo',
       referrerHost: 'news.ycombinator.com',
-      ip: expect.stringMatching(/\d/),
+      // Masked: the last part of the address is never stored.
+      ip: expect.stringMatching(/(\.0|::)$/),
       country: 'IN',
       region: 'KA',
       city: 'Bengaluru',
@@ -72,6 +74,25 @@ describe('POST /api/visit', () => {
       visitorId: expect.stringMatching(/^[0-9a-f]{8}$/),
     });
     expect(row.at).toBeInstanceOf(Date);
+  });
+
+  it('counts but logs nothing about a visitor who sends Global Privacy Control or DNT', async () => {
+    const eve = await loginAs({ userId: 7, login: 'eve' });
+    for (const headers of [{ 'Sec-GPC': '1' }, { DNT: '1' }]) {
+      const res = await visit(
+        { path: '/demo', timezone: 'Asia/Kolkata', screen: '390x844', language: 'en-IN' },
+        { cookie: eve.cookie, headers: { ...headers, 'x-vercel-ip-city': 'Bengaluru' } },
+      );
+      expect(res.status).toBe(204);
+    }
+
+    const rows = await VisitLog.find().lean();
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatchObject({ path: '/demo', ip: null, city: null, login: null });
+      expect(row).toMatchObject({ browser: null, timezone: null, screen: null, language: null });
+    }
+    expect(await Visit.findOne({ kind: 'total' }).lean()).toMatchObject({ views: 2 });
   });
 
   it('counts views, unique visitors per day, pages and entry referrers', async () => {
@@ -145,5 +166,88 @@ describe('POST /api/visit', () => {
       .send(JSON.stringify({ path: '/' }));
     expect(res.status).toBe(400);
     expect(await VisitLog.countDocuments()).toBe(0);
+  });
+});
+
+describe('visits (one browser tab each)', () => {
+  const VISIT = 'tab_0123456789abcdef';
+  const ping = (body, { ua = CHROME, cookie } = {}) => {
+    const req = request(app).post('/api/visit/ping').set('User-Agent', ua);
+    if (cookie) req.set('Cookie', cookie);
+    return req.send(body);
+  };
+
+  it('records how they arrived, the pages in order, and the person once', async () => {
+    await visit(
+      {
+        path: '/',
+        entry: true,
+        visit: VISIT,
+        referrer: 'https://www.google.com/',
+        utm: { source: 'linkedin', campaign: 'launch', medium: '' },
+        timezone: 'Asia/Kolkata',
+      },
+      { headers: { 'x-vercel-ip-country': 'IN', 'x-vercel-ip-city': 'Mumbai' } },
+    );
+    await visit({ path: '/demo', visit: VISIT });
+    await visit({ path: `/reviews/${'a'.repeat(24)}`, visit: VISIT });
+
+    const [s] = await VisitSession.find().lean();
+    expect(s).toMatchObject({
+      _id: VISIT,
+      source: 'Search',
+      sourceName: 'Google',
+      referrerHost: 'google.com',
+      utm: { source: 'linkedin', campaign: 'launch' },
+      views: 3,
+      pages: ['/', '/demo', '/reviews/:id'],
+      entryPath: '/',
+      lastPath: '/reviews/:id',
+      country: 'IN',
+      city: 'Mumbai',
+      browser: 'Chrome 131',
+      timezone: 'Asia/Kolkata',
+      ip: expect.stringMatching(/(\.0|::)$/),
+    });
+  });
+
+  it('adds visible time from check-ins, never shrinking it, and shows who is online', async () => {
+    await visit({ path: '/', entry: true, visit: VISIT });
+    expect((await ping({ visit: VISIT, activeMs: 90_000 })).status).toBe(204);
+    expect((await ping({ visit: VISIT, activeMs: 30_000 })).status).toBe(204); // late, older
+    expect((await VisitSession.findById(VISIT).lean()).activeMs).toBe(90_000);
+
+    const { visitors } = await getAdminStats();
+    expect(visitors.online.map((o) => o.id)).toEqual([VISIT]);
+    expect(visitors.sessions[0]).toMatchObject({ id: VISIT, activeMs: 90_000, source: 'Direct' });
+    expect(visitors.last7DaysVisits).toMatchObject({
+      visits: 1,
+      avgActiveMs: 90_000,
+      avgViews: 1,
+      bounceRate: 100,
+      bySource: [{ label: 'Direct', visits: 1 }],
+    });
+  });
+
+  it('rejects a malformed check-in and ignores one for an unknown visit', async () => {
+    expect((await ping({ visit: 'short', activeMs: 1 })).status).toBe(400);
+    expect((await ping({ visit: VISIT, activeMs: -1 })).status).toBe(400);
+    expect((await ping({ visit: VISIT, activeMs: 1000 })).status).toBe(204);
+    expect(await VisitSession.countDocuments()).toBe(0);
+  });
+
+  it('keeps no visit for opted-out visitors, admins or bots', async () => {
+    await addAdmin('owner@example.com');
+    const boss = await loginAs({ userId: 1, login: 'boss', adminEmail: 'owner@example.com' });
+    await visit({ path: '/', visit: VISIT }, { headers: { 'Sec-GPC': '1' } });
+    await visit({ path: '/', visit: 'tab_admin_0123456789' }, { cookie: boss.cookie });
+    await visit({ path: '/', visit: 'tab_bot_0123456789ab' }, { ua: 'Googlebot/2.1' });
+    expect(await VisitSession.countDocuments()).toBe(0);
+  });
+
+  it('still counts a view whose visit id is malformed', async () => {
+    expect((await visit({ path: '/', visit: 'bad id!' })).status).toBe(204);
+    expect(await VisitLog.countDocuments()).toBe(1);
+    expect(await VisitSession.countDocuments()).toBe(0);
   });
 });

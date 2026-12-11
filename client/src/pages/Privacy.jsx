@@ -83,10 +83,24 @@ export default function Privacy() {
       <Section title="Visits to this website">
         <p>
           When you open a page on this website, the operator logs the visit: the time, the page,
-          your IP address, the approximate location the hosting provider derives from it (city,
-          region and country), your browser, operating system and device type, your screen size,
-          time zone and language, and the website you came from (its name only, not the full
-          address). If you are signed in, your GitHub login is logged too.
+          your IP address with its last part removed (your network, not your exact address), the
+          approximate location the hosting provider derives from it (city, region and country), your
+          browser, operating system and device type, your screen size, time zone and language, and
+          the website you came from (its name only, not the full address). If you are signed in,
+          your GitHub login is logged too.
+        </p>
+        <p>
+          Pages viewed in the same browser tab are grouped into one visit, using a random id the tab
+          keeps in its session storage (not a cookie; it is gone when the tab closes, and means
+          nothing outside this site). For each visit the operator sees how you arrived (a search
+          engine, a social site, another link, or typed in), any campaign tags in the link (such as
+          utm_source), the pages you opened in order, and how long the tab was in view. While the
+          tab is in view it checks in once a minute, which shows the operator who is on the site
+          right now.
+        </p>
+        <p>
+          If your browser sends Global Privacy Control or Do Not Track, none of that is logged and
+          no visit is kept: the page view only adds one to the anonymous count.
         </p>
         <p>
           This is used only to see how many people visit and where they come from. It is visible

@@ -18,9 +18,14 @@ export { claimLimitNotice, getDayUsage, reserveUsage, utcDay } from './usageRepo
 export { connectDb, disconnectDb, isDbConnected } from './connection.js';
 export {
   forgetVisitSalt,
+  getSessionStats,
   getVisitSalt,
   getVisitStats,
+  listOnlineSessions,
+  listRecentSessions,
   listRecentVisits,
+  recordSessionPing,
+  recordSessionView,
   recordVisit,
 } from './visitRepository.js';
 export {

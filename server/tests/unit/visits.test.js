@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   isBot,
   locationOf,
+  maskIp,
   normalizePath,
+  optedOut,
   parseUserAgent,
   referrerHost,
 } from '../../src/services/visits.js';
@@ -82,5 +84,22 @@ describe('visit helpers', () => {
       city: null,
     });
     expect(locationOf({})).toEqual({ country: null, region: null, city: null });
+  });
+
+  it('keeps only the network part of an address', () => {
+    expect(maskIp('203.0.113.7')).toBe('203.0.113.0');
+    expect(maskIp('::ffff:203.0.113.7')).toBe('203.0.113.0');
+    expect(maskIp('2001:db8:85a3:8d3:1319:8a2e:370:7348')).toBe('2001:db8:85a3::');
+    expect(maskIp('2001:0db8:0:1::5')).toBe('2001:db8::');
+    expect(maskIp('::1')).toBe('::');
+    expect(maskIp('not an address')).toBeNull();
+    expect(maskIp(undefined)).toBeNull();
+  });
+
+  it('honours Global Privacy Control and Do Not Track', () => {
+    expect(optedOut({ 'sec-gpc': '1' })).toBe(true);
+    expect(optedOut({ dnt: '1' })).toBe(true);
+    expect(optedOut({ dnt: '0' })).toBe(false);
+    expect(optedOut({})).toBe(false);
   });
 });

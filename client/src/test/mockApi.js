@@ -135,6 +135,20 @@ export const sampleAdminStats = (over = {}) => ({
         visitorId: '1a2b3c4d',
       },
     ],
+    online: [sampleSession({ id: 'online_tab_000000001', lastSeenAt: new Date().toISOString() })],
+    sessions: [sampleSession()],
+    last7DaysVisits: {
+      visits: 12,
+      avgActiveMs: 95_000,
+      avgViews: 2.5,
+      bounceRate: 40,
+      bySource: [
+        { label: 'Search', visits: 7 },
+        { label: 'Direct', visits: 5 },
+      ],
+      bySourceName: [{ label: 'Search · Google', visits: 7 }],
+      byCampaign: [{ label: 'linkedin / social / launch', visits: 3 }],
+    },
   },
   quotaToday: {
     tokens: 42000,
@@ -146,3 +160,34 @@ export const sampleAdminStats = (over = {}) => ({
   helpful: { up: 3, down: 1, votes: 4, rate: 0.75 },
   ...over,
 });
+
+/** One visit (a browser tab) as the admin stats return it. */
+export function sampleSession(overrides = {}) {
+  return {
+    id: 'visit_tab_0000000001',
+    startedAt: '2026-11-17T10:10:00.000Z',
+    lastSeenAt: '2026-11-17T10:15:00.000Z',
+    activeMs: 95_000,
+    views: 3,
+    pages: ['/', '/demo', '/reviews/:id'],
+    entryPath: '/',
+    lastPath: '/reviews/:id',
+    source: 'Search',
+    sourceName: 'Google',
+    referrerHost: 'google.com',
+    utm: { source: 'linkedin', medium: 'social', campaign: 'launch' },
+    ip: '198.51.100.0',
+    country: 'IN',
+    region: 'MH',
+    city: 'Mumbai',
+    browser: 'Chrome 131',
+    os: 'Windows',
+    device: 'Desktop',
+    timezone: 'Asia/Kolkata',
+    screen: '1920x1080',
+    language: 'en-IN',
+    login: 'octo',
+    visitorId: '9f8e7d6c',
+    ...overrides,
+  };
+}
