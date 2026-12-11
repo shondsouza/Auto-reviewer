@@ -14,7 +14,7 @@ services:
         value: 24
       - key: NODE_ENV
         value: production
-      - key: CLIENT_ORIGIN # your Vercel URL, e.g. https://autoreviewerapp-mu.vercel.app
+      - key: CLIENT_ORIGIN # the dashboard URL, e.g. https://autoreviewer.shondsouza.in
         sync: false
       - key: MONGODB_URI
         sync: false

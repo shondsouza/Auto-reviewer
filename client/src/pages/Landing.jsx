@@ -289,7 +289,7 @@ function DashboardPreview() {
               <span className="h-2.5 w-2.5 rounded-full bg-line" />
             </span>
             <span className="mx-auto rounded-md bg-page px-3 py-0.5 font-mono text-xs text-ink-3">
-              autoreviewerapp-mu.vercel.app/demo
+              autoreviewer.shondsouza.in/demo
             </span>
           </div>
           <img
